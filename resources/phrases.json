@@ -1,0 +1,25 @@
+{
+    "greeting": "what's the plan for today?",
+    "moods": {
+        "clear":    ["nice and clear!", "keep it up", "looks like a good day", "enjoy the clarity"],
+        "calm":     ["calm suits you", "no rush today", "a quiet moment is a good moment", "nothing is running away"],
+        "warm":     ["that warmth is nice", "hold on to this feeling", "cozy, isn't it?", "a little warmth goes a long way"],
+        "tired":    ["rest counts too", "you don't have to run", "energy comes back with time", "it's okay to slow down"],
+        "hazy":     ["a bit foggy, and that's fine", "no need to see everything clearly right now", "the haze will lift", "one thing at a time"],
+        "restless": ["take a breath", "a short walk usually helps", "this feeling won't last forever", "give yourself a minute"],
+        "wired":    ["try relaxing your shoulders", "not everything is urgent", "pick something small and simple", "tension fades, just not instantly"],
+        "heavy":    ["heavy days pass too", "you don't have to solve everything today", "it's okay to just get through today", "go easy on yourself"]
+    },
+    "idle": ["hi!", "how's it going?", "good to see you", "ready when you are"],
+    "species": {
+        "wolf": ["*ears perk up*", "*sniffs the air*", "ready to run alongside"],
+        "cat":  ["*squints at you*", "*stretches*", "*purrs quietly*"],
+        "owl":  ["*hoots softly*", "*turns head*", "*blinks slowly*"]
+    },
+    "owlFacts": [
+        "fact: an owl can turn its head about 270 degrees",
+        "fact: special feather edges make most owls fly almost silently",
+        "fact: some owls can catch prey by sound alone",
+        "fact: a group of owls is called a parliament"
+    ]
+}

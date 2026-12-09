@@ -1,7 +1,7 @@
 // Header.h — the header above the section title.
 //
-// On the right: the deadline bell, the date and "open tasks: N".
-// Stage 3 adds the mascot with a speech bubble (left) and the sky clock (next to the bell).
+// Left: the mascot and its phrase (changes every 9 seconds and right after a new check-in).
+// Right: the sky clock, the deadline bell, the date and "open tasks: N".
 
 #pragma once
 
@@ -9,6 +9,7 @@
 
 #include <QAbstractButton>
 #include <QPointer>
+#include <QTimer>
 #include <QWidget>
 
 class QLabel;
@@ -17,6 +18,9 @@ class QVBoxLayout;
 namespace compass {
 
 class AppData;
+class MascotWidget;
+class Phrases;
+class SkyClock;
 
 // Bell with a red count in the corner. Paints itself.
 class BellButton : public QAbstractButton
@@ -59,15 +63,29 @@ class Header : public QWidget
     Q_OBJECT
 
 public:
-    explicit Header(AppData *app, QWidget *parent = nullptr);
+    // phrases are owned by MainWindow; the header only reads them.
+    Header(AppData *app, const Phrases *phrases, QWidget *parent = nullptr);
 
     // Refresh the date, counter and bell (called when tasks change and every 15 seconds).
     void refresh();
 
     BellButton *bell() const { return m_bell; }
+    MascotWidget *mascot() const { return m_mascot; }
+    QString bubbleText() const;
+    void speak(const QString &text);   // show a phrase
+    void speakAboutMood();             // phrase for today's latest mood
 
 private:
+    void onDataChanged(int parts);
+
     AppData *m_app;
+    const Phrases *m_phrases;
+    MascotWidget *m_mascot;
+    QLabel *m_bubble;
+    SkyClock *m_clock;
+    QTimer m_bubbleTimer;
+    bool m_greeted = false;
+    QString m_lastCheckinId;   // used to detect a new check-in
     BellButton *m_bell;
     QLabel *m_date;
     QLabel *m_count;

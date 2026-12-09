@@ -36,27 +36,39 @@ add_library(compass_core STATIC
     src/core/AppData.h src/core/AppData.cpp
     src/core/Storage.h src/core/Storage.cpp
     src/core/LegacyImport.h src/core/LegacyImport.cpp
-    src/core/TaskLogic.h src/core/TaskLogic.cpp)
+    src/core/TaskLogic.h src/core/TaskLogic.cpp
+    src/core/MoodStats.h src/core/MoodStats.cpp
+    src/core/Phrases.h src/core/Phrases.cpp)
 target_include_directories(compass_core PUBLIC src)
 target_link_libraries(compass_core PUBLIC Qt6::Core Qt6::Gui compass_options)
 
 # ---- UI: also a library, so GUI tests can create real windows ----
 qt_add_library(compass_ui STATIC
-    src/ui/Pages.h
+    # window frame
     src/ui/Theme.h src/ui/Theme.cpp
+    src/ui/Pages.h
     src/ui/TitleBar.h src/ui/TitleBar.cpp
     src/ui/Sidebar.h src/ui/Sidebar.cpp
     src/ui/MainWindow.h src/ui/MainWindow.cpp
     src/ui/Header.h src/ui/Header.cpp
+    src/ui/MascotArt.h
+    # widgets
     src/ui/widgets/Kit.h src/ui/widgets/Kit.cpp
     src/ui/widgets/TaskRow.h src/ui/widgets/TaskRow.cpp
     src/ui/widgets/MonthGrid.h src/ui/widgets/MonthGrid.cpp
     src/ui/widgets/DatePickerPopup.h src/ui/widgets/DatePickerPopup.cpp
+    src/ui/widgets/Chips.h src/ui/widgets/Chips.cpp
+    src/ui/widgets/MascotWidget.h src/ui/widgets/MascotWidget.cpp
+    src/ui/widgets/SkyClock.h src/ui/widgets/SkyClock.cpp
+    src/ui/widgets/MoodWidgets.h src/ui/widgets/MoodWidgets.cpp
+    src/ui/dialogs/CheckupDialog.h src/ui/dialogs/CheckupDialog.cpp
+    # pages
     src/ui/pages/PageBase.h src/ui/pages/PageBase.cpp
+    src/ui/pages/PlaceholderPage.h src/ui/pages/PlaceholderPage.cpp
     src/ui/pages/HomePage.h src/ui/pages/HomePage.cpp
     src/ui/pages/TasksPage.h src/ui/pages/TasksPage.cpp
     src/ui/pages/CalendarPage.h src/ui/pages/CalendarPage.cpp
-    src/ui/pages/PlaceholderPage.h src/ui/pages/PlaceholderPage.cpp)
+    src/ui/pages/MoodPage.h src/ui/pages/MoodPage.cpp)
 target_link_libraries(compass_ui PUBLIC compass_core Qt6::Widgets)
 # Fonts and the icon are embedded in the binary. qt_add_resources makes sure
 # the static library's resources are linked into both the app and the tests.
@@ -65,6 +77,7 @@ qt_add_resources(compass_ui "compass_resources"
     BASE resources
     FILES
         resources/icons/compass.png
+        resources/phrases.json
         resources/fonts/IBMPlexSans-Regular.ttf
         resources/fonts/IBMPlexSans-Medium.ttf
         resources/fonts/IBMPlexSans-SemiBold.ttf
@@ -86,14 +99,15 @@ if(COMPASS_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()
     # Logic tests: core only, no windows.
-    foreach(name tst_storage tst_legacyimport tst_tasklogic)
+    foreach(name tst_storage tst_legacyimport tst_tasklogic tst_moodstats tst_phrases)
         qt_add_executable(${name} tests/${name}.cpp)
         target_link_libraries(${name} PRIVATE compass_core Qt6::Test)
+        target_compile_definitions(${name} PRIVATE COMPASS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
     # GUI tests: create real windows and click buttons.
     # The offscreen platform renders windows in memory; no display needed.
-    foreach(name tst_mainwindow tst_tasks_gui)
+    foreach(name tst_mainwindow tst_tasks_gui tst_mood_gui tst_screenshots)
         qt_add_executable(${name} tests/${name}.cpp)
         target_link_libraries(${name} PRIVATE compass_ui Qt6::Test)
         add_test(NAME ${name} COMMAND ${name} -platform offscreen)

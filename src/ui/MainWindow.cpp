@@ -8,15 +8,19 @@
 #include "TitleBar.h"
 #include "core/AppData.h"
 #include "core/Storage.h"
+#include "core/MoodStats.h"
 #include "core/TaskLogic.h"
+#include "dialogs/CheckupDialog.h"
 #include "pages/CalendarPage.h"
 #include "pages/PageBase.h"
 #include "pages/HomePage.h"
+#include "pages/MoodPage.h"
 #include "pages/PlaceholderPage.h"
 #include "pages/TasksPage.h"
 
 #include <QBoxLayout>
 #include <QCloseEvent>
+#include <QFile>
 #include <QGraphicsDropShadowEffect>
 #include <QGuiApplication>
 #include <QLabel>
@@ -77,7 +81,11 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
     content->setObjectName(QStringLiteral("Content"));
     m_content = content;
 
-    m_header = new Header(m_app, content);
+    // Mascot phrases: a custom file in the data folder (if phrases.json is placed there),
+    // otherwise the built-in one.
+    const QString customPhrases = m_storage->dir() + QStringLiteral("/phrases.json");
+    m_phrases = Phrases::load(QFile::exists(customPhrases) ? customPhrases : QStringLiteral(":/phrases.json"));
+    m_header = new Header(m_app, &m_phrases, content);
 
     m_title = new QLabel(content);
     m_title->setObjectName(QStringLiteral("PageTitle"));
@@ -160,6 +168,7 @@ QWidget *MainWindow::page(Page p)
         case Page::Home:     slot = new HomePage(m_app); break;
         case Page::Tasks:    slot = new TasksPage(m_app); break;
         case Page::Calendar: slot = new CalendarPage(m_app); break;
+        case Page::Mood:     slot = new MoodPage(m_app); break;
         default:             slot = new PlaceholderPage; break;   // sections from later stages
         }
         m_stack->addWidget(slot);
@@ -173,6 +182,18 @@ void MainWindow::removeExpiredTasks()
     const QDateTime now = QDateTime::currentDateTime();
     if (TaskLogic::hasExpiredDone(m_app->data(), now))
         m_app->modify(AppData::Tasks, [&](Data &d) { TaskLogic::removeExpiredDone(d, now); });
+    // Mood check-ins older than two weeks are no longer needed either.
+    if (MoodStats::hasOld(m_app->data(), now))
+        m_app->modify(AppData::Checkins, [&](Data &d) { MoodStats::removeOld(d, now); });
+}
+
+bool MainWindow::showCheckupIfNeeded()
+{
+    if (!MoodStats::onDay(m_app->data(), QDate::currentDate()).isEmpty())
+        return false;
+    auto *dialog = new CheckupDialog(m_app, this);
+    dialog->show();
+    return true;
 }
 
 void MainWindow::onTick()

@@ -2,8 +2,10 @@
 
 #include "HomePage.h"
 
+#include "core/MoodStats.h"
 #include "core/TaskLogic.h"
 #include "ui/widgets/Kit.h"
+#include "ui/widgets/MoodWidgets.h"
 #include "ui/widgets/TaskRow.h"
 
 #include <QBoxLayout>
@@ -15,7 +17,7 @@
 namespace compass {
 
 HomePage::HomePage(AppData *app, QWidget *parent)
-    : PageBase(app, AppData::Tasks, parent)
+    : PageBase(app, AppData::Tasks | AppData::Checkins, parent)
 {
     // ---- task of the day ----
     m_mainCard = new Kit::Card(QStringLiteral("task of the day"), this);
@@ -35,6 +37,13 @@ HomePage::HomePage(AppData *app, QWidget *parent)
     boxLayout->addWidget(m_mainText, 1);
     boxLayout->addWidget(unpin);
     m_mainCard->body()->addWidget(box);
+
+    // ---- mood: form and today's check-ins ----
+    m_checkin = new CheckinCard(app, this);
+    m_todayCard = new Kit::Card(QStringLiteral("checked in today"), this);
+    m_todayList = new QVBoxLayout;
+    m_todayList->setSpacing(0);
+    m_todayCard->body()->addLayout(m_todayList);
 
     // ---- task list ----
     m_tasksCard = new Kit::Card(QStringLiteral("tasks"), this);
@@ -56,6 +65,8 @@ HomePage::HomePage(AppData *app, QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(16);
     layout->addWidget(m_mainCard);
+    layout->addWidget(m_checkin);
+    layout->addWidget(m_todayCard);
     layout->addWidget(m_tasksCard);
     layout->addStretch();
 }
@@ -79,6 +90,14 @@ void HomePage::rebuild()
     m_mainCard->setVisible(main && !main->done);
     if (main)
         m_mainText->setText(main->text);
+
+    // Today's check-ins (the card is shown only if there are any).
+    m_checkin->refresh();
+    Kit::clearLayout(m_todayList);
+    const QList<const Checkin *> todayCheckins = MoodStats::onDay(d, today);
+    m_todayCard->setVisible(!todayCheckins.isEmpty());
+    for (const Checkin *c : todayCheckins)
+        m_todayList->addWidget(checkinLabel(*c, m_todayCard));
 
     Kit::clearLayout(m_list);
     const QList<const Task *> open = TaskLogic::openTasks(d, today);

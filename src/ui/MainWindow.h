@@ -15,6 +15,7 @@
 #pragma once
 
 #include "Pages.h"
+#include "core/Phrases.h"
 
 #include <QDate>
 #include <QTimer>
@@ -43,6 +44,8 @@ public:
     MainWindow(AppData *app, Storage *storage, QWidget *parent = nullptr);
 
     void switchTo(Page page);
+    // Morning check-up over the window if there are no check-ins today. Returns true if shown.
+    bool showCheckupIfNeeded();
     Page currentPage() const { return m_current; }
 
 public slots:
@@ -83,6 +86,7 @@ private:
     bool m_wide = false;
     bool m_layoutReady = false;
     QTimer m_tick;
+    Phrases m_phrases;
     QDate m_today;
 };
 

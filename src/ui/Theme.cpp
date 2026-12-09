@@ -117,9 +117,17 @@ QToolButton#TaskAction:hover { color: %8; }
 QToolButton#TaskAction[pinned="true"] { color: %1; }
 QToolButton#LinkButton { background: transparent; border: none; color: %9; font-family: "IBM Plex Mono"; font-size: 11px; }
 QToolButton#LinkButton:hover { color: %1; }
+QPushButton#PrimaryButton { background: %1; color: %2; border: none; border-radius: 8px; padding: 10px 20px; }
+QPushButton#PrimaryButton:hover { background: %3; }
+QPushButton#PrimaryButton:disabled { background: %10; color: %11; }
+QToolButton#SkipButton { background: transparent; border: none; color: %7; }
+QToolButton#SkipButton:hover { color: %8; }
+QPlainTextEdit { background: %4; border: 2px solid %12; border-radius: 8px; padding: 6px 8px; color: %8; }
+QPlainTextEdit:focus { border-color: %1; }
 )")
               .arg(p.accent.name(), p.ink.name(), p.accent.lighter(112).name(), p.bg.name(), p.hoverBorder.name(),
-                   p.muted.name(), p.muted2.name(), p.text.name(), p.blue.name())
+                   p.muted.name(), p.muted2.name(), p.text.name(), p.blue.name(),
+                   mix(p.panel, p.accent, 0.35).name(), mix(p.panel, p.ink, 0.5).name(), p.panelBorder.name())
         + QStringLiteral(R"(
 QLabel#CardTitle { color: #C4D4B4; }
 QLabel#CountBadge { color: %1; background: #1A2733; border-radius: 4px; padding: 1px 7px;
@@ -140,10 +148,25 @@ QLabel#UrgentDate { color: #D97A5A; font-family: "IBM Plex Mono"; font-size: 10p
 QToolButton#CalNav { background: %4; border: 2px solid %10; border-radius: 6px; color: %6; font-size: 14px; }
 QToolButton#CalNav:hover { border-color: %9; color: %9; }
 QLabel#CalMonth { color: %2; }
+QLabel#FieldLabel { color: #8FA07E; }
+QLabel#SkyTime { color: %2; font-family: "IBM Plex Mono"; font-size: 15px; }
+QLabel#SpeechBubble { color: %9; background: %8; border: 1px solid %5; border-radius: 8px; padding: 6px 10px;
+                      font-family: "IBM Plex Mono"; font-size: 11px; }
+QLabel#CheckinSummary { background: %4; border: 2px dashed %11; border-radius: 8px; padding: 10px 12px;
+                        color: #9AAA88; font-family: "IBM Plex Mono"; font-size: 12px; }
+QLabel#CheckinSummary:hover { border-color: %9; }
+QLabel#ModalTitle { color: %9; font-family: "IBM Plex Mono"; font-size: 14px; }
+QFrame#ModalCard { background: %12; border: 3px solid %5; border-radius: 10px; }
+QFrame#WeekColumn { background: %4; border: 1px solid %13; border-radius: 8px; }
+QLabel#WeekLabel { color: %6; }
+QLabel#WeekValue { color: %9; font-family: "IBM Plex Mono"; font-size: 18px; }
+QLabel#WeekSub { color: %3; font-size: 11px; }
+QLabel#DayHeader { color: #8FA07E; border-bottom: 1px solid %13; padding-bottom: 4px; }
 QLabel#PopupTitle { color: %9; }
 )")
               .arg(p.blue.name(), p.text.name(), p.muted2.name(), p.bg.name(), p.accentDark.name(), p.muted.name(),
-                   p.separator.name(), p.activeBg.name(), p.accent.name(), p.hoverBorder.name());
+                   p.separator.name(), p.activeBg.name(), p.accent.name(), p.hoverBorder.name(),
+                   p.panelBorder.name(), p.panel.name(), p.cellBorder.name());
 }
 
 } // namespace

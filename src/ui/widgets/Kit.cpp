@@ -7,6 +7,7 @@
 #include <QBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
 #include <QScreen>
@@ -52,6 +53,7 @@ PopupFrame::PopupFrame(QWidget *parent)
 
 void PopupFrame::showBelow(QWidget *anchor, bool alignRight)
 {
+    m_anchor = anchor;
     adjustSize();
     const QRect screen = anchor->screen()->availableGeometry();
     const int x = alignRight ? anchor->width() - width() : anchor->width() / 2 - width() / 2;
@@ -71,6 +73,19 @@ void PopupFrame::paintEvent(QPaintEvent *)
     p.setPen(QPen(pal.accentDark, 2));
     p.setBrush(pal.panel);
     p.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), 10, 10);
+}
+
+// A click outside a popup closes it, and Qt replays that click to the widget under the cursor.
+// If the click was on the button that opened the popup, it would get the click and reopen it.
+// WA_NoMouseReplay tells Qt not to pass the click on, so the button acts as a toggle.
+void PopupFrame::mousePressEvent(QMouseEvent *event)
+{
+    if (m_anchor && !rect().contains(event->position().toPoint())) {
+        const QRect anchorRect(m_anchor->mapToGlobal(QPoint(0, 0)), m_anchor->size());
+        if (anchorRect.contains(event->globalPosition().toPoint()))
+            setAttribute(Qt::WA_NoMouseReplay);
+    }
+    QFrame::mousePressEvent(event);
 }
 
 // ======================= Card =======================
@@ -184,6 +199,44 @@ QToolButton *actionButton(const QString &text, const QString &tip, QWidget *pare
     b->setCursor(Qt::PointingHandCursor);
     b->setFocusPolicy(Qt::TabFocus);
     return b;
+}
+
+QPushButton *primaryButton(const QString &text, QWidget *parent)
+{
+    auto *b = new QPushButton(text, parent);
+    b->setObjectName(QStringLiteral("PrimaryButton"));
+    b->setCursor(Qt::PointingHandCursor);
+    b->setFont(Theme::mono(12, QFont::Bold));
+    return b;
+}
+
+QToolButton *skipButton(const QString &text, QWidget *parent)
+{
+    auto *b = new QToolButton(parent);
+    b->setObjectName(QStringLiteral("SkipButton"));
+    b->setText(text);
+    b->setAccessibleName(text);
+    b->setCursor(Qt::PointingHandCursor);
+    QFont f = Theme::mono(11);
+    f.setUnderline(true);
+    b->setFont(f);
+    return b;
+}
+
+QLabel *fieldLabel(const QString &text, QWidget *parent)
+{
+    auto *l = new QLabel(text, parent);
+    l->setObjectName(QStringLiteral("FieldLabel"));
+    l->setFont(capsFont(11, QFont::Normal, 0.5));
+    l->setContentsMargins(0, 0, 0, 8);
+    return l;
+}
+
+void ClickableLabel::mouseReleaseEvent(QMouseEvent *event)
+{
+    QLabel::mouseReleaseEvent(event);
+    if (rect().contains(event->position().toPoint()))
+        emit clicked();
 }
 
 void clearLayout(QLayout *layout)

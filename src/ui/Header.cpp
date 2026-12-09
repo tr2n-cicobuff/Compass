@@ -4,14 +4,19 @@
 
 #include "Theme.h"
 #include "core/AppData.h"
+#include "core/MoodStats.h"
+#include "core/Phrases.h"
 #include "core/TaskLogic.h"
 #include "widgets/Kit.h"
+#include "widgets/MascotWidget.h"
+#include "widgets/SkyClock.h"
 
 #include <QBoxLayout>
 #include <QLabel>
 #include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
+#include <QRandomGenerator>
 
 namespace compass {
 
@@ -180,10 +185,28 @@ void BellPanel::rebuild()
 
 // ======================= Header =======================
 
-Header::Header(AppData *app, QWidget *parent)
+Header::Header(AppData *app, const Phrases *phrases, QWidget *parent)
     : QWidget(parent)
     , m_app(app)
+    , m_phrases(phrases)
 {
+    // ---- left: mascot and speech bubble ----
+    m_mascot = new MascotWidget(this);
+    m_mascot->setFromSettings(app->data().settings);
+    m_bubble = new QLabel(QStringLiteral("hi!"), this);
+    m_bubble->setObjectName(QStringLiteral("SpeechBubble"));
+    m_bubble->setWordWrap(true);
+    m_bubble->setMaximumWidth(225);
+    m_bubble->setAccessibleName(QStringLiteral("mascot says"));
+
+    auto *left = new QHBoxLayout;
+    left->setSpacing(2);
+    left->addWidget(m_mascot);
+    left->addWidget(m_bubble, 0, Qt::AlignVCenter);
+    left->addStretch();
+
+    // ---- right: clock, bell, date, counter ----
+    m_clock = new SkyClock(this);
     m_bell = new BellButton(this);
     connect(m_bell, &QAbstractButton::clicked, this, [this] {
         if (m_panel) {           // second click closes it
@@ -204,6 +227,7 @@ Header::Header(AppData *app, QWidget *parent)
     auto *topRow = new QHBoxLayout;
     topRow->setSpacing(8);
     topRow->addStretch();
+    topRow->addWidget(m_clock);
     topRow->addWidget(m_bell);
 
     auto *right = new QVBoxLayout;
@@ -212,17 +236,66 @@ Header::Header(AppData *app, QWidget *parent)
     right->addSpacing(2);
     right->addWidget(m_date);
     right->addWidget(m_count);
+    right->addStretch();
 
     auto *layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addStretch(1);       // space for the mascot (stage 3)
+    layout->setSpacing(8);
+    layout->addLayout(left, 1);
     layout->addLayout(right);
 
-    connect(m_app, &AppData::changed, this, [this](AppData::Parts parts) {
-        if (parts & AppData::Tasks)
-            refresh();
+    // Phrases: a greeting first, then mood-based ones every 9 seconds.
+    m_bubbleTimer.setInterval(9000);
+    connect(&m_bubbleTimer, &QTimer::timeout, this, [this] {
+        if (!m_greeted) {
+            m_greeted = true;
+            speak(m_phrases->greeting());
+        } else {
+            speakAboutMood();
+        }
     });
+    m_bubbleTimer.start();
+
+    if (!app->data().checkins.isEmpty())
+        m_lastCheckinId = app->data().checkins.first().id;
+    connect(m_app, &AppData::changed, this, [this](AppData::Parts parts) { onDataChanged(int(parts)); });
     refresh();
+}
+
+QString Header::bubbleText() const
+{
+    return m_bubble->text();
+}
+
+void Header::speak(const QString &text)
+{
+    m_bubble->setText(text);
+}
+
+void Header::speakAboutMood()
+{
+    const std::optional<QString> mood = MoodStats::latestMoodToday(m_app->data(), QDate::currentDate());
+    speak(m_phrases->pick(mood.value_or(QString()), m_app->data().settings.mascotType, *QRandomGenerator::global()));
+}
+
+void Header::onDataChanged(int parts)
+{
+    if (parts & AppData::Tasks)
+        refresh();
+    if (parts & AppData::Prefs)
+        m_mascot->setFromSettings(m_app->data().settings);
+    if (parts & AppData::Checkins) {
+        // A new check-in (always first in the list): the mascot reacts to the mood right away.
+        const QList<Checkin> &list = m_app->data().checkins;
+        const QString newest = list.isEmpty() ? QString() : list.first().id;
+        if (newest != m_lastCheckinId) {
+            m_lastCheckinId = newest;
+            if (!newest.isEmpty()) {
+                speak(m_phrases->pick(list.first().mood, m_app->data().settings.mascotType, *QRandomGenerator::global()));
+                m_bubbleTimer.start();   // and the next phrase change comes a full 9 seconds later
+            }
+        }
+    }
 }
 
 void Header::refresh()

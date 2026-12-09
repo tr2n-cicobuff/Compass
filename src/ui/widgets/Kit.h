@@ -8,10 +8,13 @@
 
 #include <QAbstractButton>
 #include <QFrame>
+#include <QPointer>
+#include <QLabel>
 
 class QHBoxLayout;
 class QLabel;
 class QLayout;
+class QMouseEvent;
 class QLineEdit;
 class QPushButton;
 class QToolButton;
@@ -46,6 +49,10 @@ public:
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+
+private:
+    QPointer<QWidget> m_anchor;   // the button the popup was opened under
 };
 
 // Card with a title: frame, UPPERCASE title, optional counter to its right.
@@ -78,6 +85,24 @@ QLineEdit *lineEdit(const QString &placeholder, QWidget *parent = nullptr);
 QPushButton *addButton(QWidget *parent = nullptr);                      // green "+"
 QToolButton *linkButton(const QString &text, QWidget *parent = nullptr); // text button: "unpin", "restore now"
 QToolButton *actionButton(const QString &text, const QString &tip, QWidget *parent = nullptr); // ★ → ✕
+QPushButton *primaryButton(const QString &text, QWidget *parent = nullptr);  // green button: "save", "done"
+QToolButton *skipButton(const QString &text, QWidget *parent = nullptr);     // underlined grey: "skip"
+QLabel *fieldLabel(const QString &text, QWidget *parent = nullptr);          // label above a field: MOOD, ENERGY
+
+// A clickable label (the "checked in: … — click to check in again" line).
+class ClickableLabel : public QLabel
+{
+    Q_OBJECT
+
+public:
+    using QLabel::QLabel;
+
+signals:
+    void clicked();
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override;
+};
 
 // Remove all widgets from a layout. deleteLater is safe even if the signal
 // came from one of them (they are deleted after the signal finishes).

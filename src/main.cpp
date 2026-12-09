@@ -29,6 +29,7 @@ int main(int argc, char *argv[])
 
     MainWindow window(&data, &storage);
     window.show();
+    window.showCheckupIfNeeded();
 
     // First run or recovery: create data.json right away so the file exists.
     if (loaded != Storage::LoadResult::Loaded)

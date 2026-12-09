@@ -1,4 +1,4 @@
-// HomePage.h — home page: task of the day and the task list.
+// HomePage.h — home page: task of the day, "how are you", today's check-ins, task list.
 // In stage 5 the home page will be built from user-chosen widgets.
 
 #pragma once
@@ -11,6 +11,7 @@ class QVBoxLayout;
 
 namespace compass {
 
+class CheckinCard;
 namespace Kit {
 class Card;
 }
@@ -29,6 +30,9 @@ private:
     void addTask();
 
     Kit::Card *m_mainCard;
+    CheckinCard *m_checkin;
+    Kit::Card *m_todayCard;
+    QVBoxLayout *m_todayList;
     QLabel *m_mainText;
     Kit::Card *m_tasksCard;
     QLineEdit *m_input;

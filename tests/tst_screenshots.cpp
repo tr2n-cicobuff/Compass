@@ -1,0 +1,225 @@
+// tst_screenshots.cpp — screenshots for the README and visual checks.
+//
+// Fills the app with fixed demo data and saves a picture of each section
+// and popup. The window renders in memory (offscreen), so the shots are clean:
+// no desktop around them and identical on any machine.
+//
+// Output folder: the COMPASS_SCREENSHOTS environment variable (e.g. docs/screenshots).
+// Without it the test still takes shots into a temporary folder and checks they were created.
+//
+// New sections are added here as they are built.
+
+#include "core/AppData.h"
+#include "core/MoodStats.h"
+#include "core/Storage.h"
+#include "core/TaskLogic.h"
+#include "ui/Header.h"
+#include "ui/MainWindow.h"
+#include "ui/Sidebar.h"
+#include "ui/Theme.h"
+#include "ui/dialogs/CheckupDialog.h"
+#include "ui/pages/CalendarPage.h"
+#include "ui/widgets/Chips.h"
+#include "ui/widgets/DatePickerPopup.h"
+#include "ui/widgets/TaskRow.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QStackedWidget>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <memory>
+
+using namespace compass;
+
+class TestScreenshots : public QObject
+{
+    Q_OBJECT
+
+private:
+    QTemporaryDir m_tmp;
+    QString m_out;
+    std::unique_ptr<AppData> m_app;
+    std::unique_ptr<Storage> m_storage;
+    std::unique_ptr<MainWindow> m_window;
+
+    static void settle()
+    {
+        for (int i = 0; i < 5; ++i) {
+            QCoreApplication::processEvents();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        }
+    }
+
+    // Demo data: a few tasks and two weeks of check-ins.
+    static void fillDemo(Data &d, bool withTodayCheckin)
+    {
+        const QDateTime now = QDateTime::currentDateTime();
+        const QDate today = now.date();
+        auto task = [&](const QString &text, const QDate &due = {}, const QTime &time = {}, int hoursAgo = 1) {
+            Task *t = TaskLogic::add(d, text, now.addSecs(-3600 * hoursAgo), due);
+            t->dueTime = time;
+            return t->id;
+        };
+        const QString done = task(QStringLiteral("Water the plants"), {}, {}, 30);
+        TaskLogic::toggleDone(d, done, now.addSecs(-600));
+        task(QStringLiteral("Plan the weekend hike"), today.addDays(3), QTime(18, 30), 5);
+        task(QStringLiteral("Call the bank"), today.addDays(-1), {}, 4);
+        const QString snoozed = task(QStringLiteral("Clean the balcony"), {}, {}, 6);
+        TaskLogic::snoozeUntilTomorrow(d, snoozed, today);
+        const QString main = task(QStringLiteral("Buy groceries"), {}, {}, 3);
+        TaskLogic::setNote(d, main, QStringLiteral("milk, bread, apples"));
+        TaskLogic::togglePin(d, main);
+        task(QStringLiteral("Write the lab report"), today, QTime(23, 59), 2);
+
+        // Check-ins are identical every time (no randomness) so the shots don't change.
+        static const char *moods[] = {"calm", "tired", "clear", "warm", "hazy", "calm", "restless",
+                                      "clear", "wired", "calm", "heavy", "warm", "tired"};
+        for (int back = 12; back >= 1; --back) {
+            const QDateTime when(today.addDays(-back), QTime(9 + back % 8, 15));
+            MoodStats::add(d, QLatin1String(moods[back]), 1 + (back * 7) % 5, back % 3 ? QStringLiteral("6-8") : QString(),
+                           back % 4 == 0 ? QStringLiteral("went for a walk") : QString(), when);
+        }
+        if (withTodayCheckin) {
+            MoodStats::add(d, QStringLiteral("calm"), 4, QStringLiteral("6-8"), QStringLiteral("quiet morning"),
+                           QDateTime(today, QTime(8, 30)));
+        }
+    }
+
+    void openWindow(bool withTodayCheckin)
+    {
+        m_window.reset();
+        m_storage.reset();
+        m_app = std::make_unique<AppData>();
+        m_storage = std::make_unique<Storage>(m_app.get(), m_tmp.path() + QStringLiteral("/data"));
+        m_storage->setDelay(60 * 60 * 1000);   // screenshots don't need saving to disk
+        Data d;
+        fillDemo(d, withTodayCheckin);
+        m_app->replaceAll(std::move(d));
+        m_window = std::make_unique<MainWindow>(m_app.get(), m_storage.get());
+        m_window->resize(480, 900);
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        settle();
+        m_window->findChild<Header *>()->speak(QStringLiteral("what's the plan for today?"));
+    }
+
+    void open(Page page)
+    {
+        m_window->findChild<NavButton *>(QStringLiteral("nav_") + QLatin1String(pageInfo(page).key))->click();
+        settle();
+    }
+
+    void save(const QPixmap &pm, const QString &name)
+    {
+        QVERIFY2(!pm.isNull(), qPrintable(name));
+        QVERIFY2(pm.save(m_out + QLatin1Char('/') + name), qPrintable(name));
+    }
+
+    // Capture a whole section even if it is taller than the window: the window is made tall temporarily
+    // and the image is cropped at the bottom of the content.
+    void shootPage(Page page, const QString &name, int width = 480)
+    {
+        open(page);
+        m_window->resize(width, 3000);
+        settle();
+        // The bottom of the content is the lower edge of the page's last visible card.
+        QWidget *pageWidget = m_window->findChild<QStackedWidget *>()->currentWidget();
+        int bottom = 0;
+        for (QWidget *child : pageWidget->findChildren<QWidget *>(Qt::FindDirectChildrenOnly))
+            if (!child->isHidden())
+                bottom = qMax(bottom, child->mapTo(m_window.get(), QPoint(0, child->height())).y());
+        const int height = qMin(m_window->height(), bottom + 40);
+        save(m_window->grab(QRect(0, 0, m_window->width(), height)), name);
+        m_window->resize(480, 900);
+        settle();
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_tmp.isValid());
+        m_out = qEnvironmentVariable("COMPASS_SCREENSHOTS");
+        if (m_out.isEmpty())
+            m_out = m_tmp.path() + QStringLiteral("/shots");
+        QVERIFY(QDir().mkpath(m_out));
+        Theme::loadFonts();
+        Theme::apply(Settings{});
+    }
+
+    void cleanupTestCase()
+    {
+        m_window.reset();
+        m_storage.reset();
+        m_app.reset();
+    }
+
+    void pages()
+    {
+        openWindow(true);
+        shootPage(Page::Home, QStringLiteral("01_home.png"));
+        shootPage(Page::Calendar, QStringLiteral("02_calendar.png"));
+        shootPage(Page::Tasks, QStringLiteral("03_tasks.png"));
+        shootPage(Page::Mood, QStringLiteral("04_mood.png"));
+        shootPage(Page::Home, QStringLiteral("05_home_wide.png"), 1000);
+    }
+
+    void checkup()
+    {
+        openWindow(false);
+        QVERIFY(m_window->showCheckupIfNeeded());
+        settle();
+        auto *dlg = m_window->findChild<CheckupDialog *>();
+        dlg->sleepChips()->chip(QStringLiteral("6-8"))->click();
+        dlg->moodChips()->chip(QStringLiteral("calm"))->click();
+        settle();
+        save(m_window->grab(), QStringLiteral("06_checkup.png"));
+        dlg->close();
+        settle();
+    }
+
+    void popups()
+    {
+        openWindow(true);
+
+        // The bell with the overdue list.
+        auto *bell = m_window->findChild<BellButton *>();
+        bell->click();
+        settle();
+        QWidget *panel = nullptr;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            if (qobject_cast<BellPanel *>(w) && w->isVisible())
+                panel = w;
+        QVERIFY(panel);
+        save(panel->grab(), QStringLiteral("07_bell.png"));
+        panel->close();
+        settle();
+
+        // The date picker for a task in the calendar.
+        open(Page::Calendar);
+        TaskRow *row = m_window->findChild<CalendarPage *>()->findChild<TaskRow *>();
+        QVERIFY(row);
+        row->findChild<QPushButton *>(QStringLiteral("DateButton"))->click();
+        settle();
+        QWidget *picker = nullptr;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            if (qobject_cast<DatePickerPopup *>(w) && w->isVisible())
+                picker = w;
+        QVERIFY(picker);
+        save(picker->grab(), QStringLiteral("08_date_picker.png"));
+        picker->close();
+        settle();
+    }
+
+    void filesExist()
+    {
+        const QStringList files = QDir(m_out).entryList({QStringLiteral("*.png")});
+        QVERIFY2(files.size() >= 8, qPrintable(files.join(QLatin1Char(' '))));
+    }
+};
+
+QTEST_MAIN(TestScreenshots)
+#include "tst_screenshots.moc"
