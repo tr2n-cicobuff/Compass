@@ -39,11 +39,23 @@ QFont labelFont()
     return f;
 }
 
+// Icon font. Without an explicit family, Windows renders some symbols (★ ⚙ ✎ ☑)
+// with the colour Segoe UI Emoji font, making them larger and different in style.
+// So ask for monochrome symbol fonts explicitly; the first one found is used.
 QFont iconFont()
 {
-    QFont f; // system font: it surely has the symbols ⌂ ▦ ☑ ◈ ★ ▶ ▣ ✎ ⚙
+    QFont f;
+    f.setFamilies({QStringLiteral("Segoe UI Symbol"),     // Windows
+                   QStringLiteral("Apple Symbols"),       // macOS
+                   QStringLiteral("DejaVu Sans")});       // Linux
     f.setPixelSize(kIconPx);
     return f;
+}
+
+// U+FE0E (variation selector 15) after a symbol means "show as text, not as emoji".
+QString textIcon(const char *utf8)
+{
+    return QString::fromUtf8(utf8) + QChar(0xFE0E);
 }
 
 // Draw one vine tile into a pixmap. mirrored is for the right edge.
@@ -74,7 +86,7 @@ QPixmap vineTile(const QColor &stem, bool mirrored)
 NavButton::NavButton(Page page, QWidget *parent)
     : QAbstractButton(parent)
     , m_page(page)
-    , m_icon(QString::fromUtf8(pageInfo(page).icon))
+    , m_icon(textIcon(pageInfo(page).icon))
     , m_label(QString::fromUtf8(pageInfo(page).title))
 {
     setCheckable(true);
