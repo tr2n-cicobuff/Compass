@@ -35,7 +35,8 @@ add_library(compass_core STATIC
     src/core/Models.h src/core/Models.cpp
     src/core/AppData.h src/core/AppData.cpp
     src/core/Storage.h src/core/Storage.cpp
-    src/core/LegacyImport.h src/core/LegacyImport.cpp)
+    src/core/LegacyImport.h src/core/LegacyImport.cpp
+    src/core/TaskLogic.h src/core/TaskLogic.cpp)
 target_include_directories(compass_core PUBLIC src)
 target_link_libraries(compass_core PUBLIC Qt6::Core Qt6::Gui compass_options)
 
@@ -46,6 +47,15 @@ qt_add_library(compass_ui STATIC
     src/ui/TitleBar.h src/ui/TitleBar.cpp
     src/ui/Sidebar.h src/ui/Sidebar.cpp
     src/ui/MainWindow.h src/ui/MainWindow.cpp
+    src/ui/Header.h src/ui/Header.cpp
+    src/ui/widgets/Kit.h src/ui/widgets/Kit.cpp
+    src/ui/widgets/TaskRow.h src/ui/widgets/TaskRow.cpp
+    src/ui/widgets/MonthGrid.h src/ui/widgets/MonthGrid.cpp
+    src/ui/widgets/DatePickerPopup.h src/ui/widgets/DatePickerPopup.cpp
+    src/ui/pages/PageBase.h src/ui/pages/PageBase.cpp
+    src/ui/pages/HomePage.h src/ui/pages/HomePage.cpp
+    src/ui/pages/TasksPage.h src/ui/pages/TasksPage.cpp
+    src/ui/pages/CalendarPage.h src/ui/pages/CalendarPage.cpp
     src/ui/pages/PlaceholderPage.h src/ui/pages/PlaceholderPage.cpp)
 target_link_libraries(compass_ui PUBLIC compass_core Qt6::Widgets)
 # Fonts and the icon are embedded in the binary. qt_add_resources makes sure
@@ -76,14 +86,14 @@ if(COMPASS_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()
     # Logic tests: core only, no windows.
-    foreach(name tst_storage tst_legacyimport)
+    foreach(name tst_storage tst_legacyimport tst_tasklogic)
         qt_add_executable(${name} tests/${name}.cpp)
         target_link_libraries(${name} PRIVATE compass_core Qt6::Test)
         add_test(NAME ${name} COMMAND ${name})
     endforeach()
     # GUI tests: create real windows and click buttons.
     # The offscreen platform renders windows in memory; no display needed.
-    foreach(name tst_mainwindow)
+    foreach(name tst_mainwindow tst_tasks_gui)
         qt_add_executable(${name} tests/${name}.cpp)
         target_link_libraries(${name} PRIVATE compass_ui Qt6::Test)
         add_test(NAME ${name} COMMAND ${name} -platform offscreen)

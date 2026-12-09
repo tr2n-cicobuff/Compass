@@ -6,9 +6,9 @@
 //     └ Shell
 //         ├ [menu on top — narrow window]
 //         └ row: [spacer] [menu on the left — wide window] [Content] [spacer]
-//                                                           ├ section title
-//                                                           ├ save error line
-//                                                           └ QStackedWidget with pages
+//                                                       ├ section title
+//                                                       ├ save error line
+//                                                       └ QStackedWidget with pages
 //
 // Pages are created lazily when a section is first opened, not all at startup.
 
@@ -16,6 +16,8 @@
 
 #include "Pages.h"
 
+#include <QDate>
+#include <QTimer>
 #include <QWidget>
 
 #include <array>
@@ -28,6 +30,7 @@ class QStackedWidget;
 namespace compass {
 
 class AppData;
+class Header;
 class Sidebar;
 class Storage;
 class TitleBar;
@@ -47,6 +50,7 @@ public slots:
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
 
@@ -54,6 +58,9 @@ private:
     QWidget *page(Page page);        // create the page if it does not exist yet
     void updateLayoutMode();         // menu on the left or on top, depending on window width
     QString settingsFile() const;    // window.ini: window size and position
+    void removeExpiredTasks();
+    void updateContentWidth();       // content column width: up to 480 px
+    void onTick();
     void restoreWindowState();
 
     AppData *m_app;
@@ -65,6 +72,8 @@ private:
     Sidebar *m_sidebar = nullptr;
     QBoxLayout *m_shellLayout = nullptr;
     QBoxLayout *m_rowLayout = nullptr;
+    QWidget *m_content = nullptr;
+    Header *m_header = nullptr;
     QLabel *m_title = nullptr;
     QLabel *m_error = nullptr;
     QStackedWidget *m_stack = nullptr;
@@ -73,6 +82,8 @@ private:
     Page m_current = Page::Home;
     bool m_wide = false;
     bool m_layoutReady = false;
+    QTimer m_tick;
+    QDate m_today;
 };
 
 } // namespace compass

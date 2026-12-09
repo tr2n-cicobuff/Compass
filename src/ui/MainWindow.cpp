@@ -2,12 +2,18 @@
 
 #include "MainWindow.h"
 
+#include "Header.h"
 #include "Sidebar.h"
 #include "Theme.h"
 #include "TitleBar.h"
 #include "core/AppData.h"
 #include "core/Storage.h"
+#include "core/TaskLogic.h"
+#include "pages/CalendarPage.h"
+#include "pages/PageBase.h"
+#include "pages/HomePage.h"
 #include "pages/PlaceholderPage.h"
+#include "pages/TasksPage.h"
 
 #include <QBoxLayout>
 #include <QCloseEvent>
@@ -69,8 +75,9 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
     // ---- content column ----
     auto *content = new QWidget;
     content->setObjectName(QStringLiteral("Content"));
-    content->setMaximumWidth(kContentMaxWidth);
-    content->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_content = content;
+
+    m_header = new Header(m_app, content);
 
     m_title = new QLabel(content);
     m_title->setObjectName(QStringLiteral("PageTitle"));
@@ -87,6 +94,8 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
     auto *contentLayout = new QVBoxLayout(content);
     contentLayout->setContentsMargins(20, 18, 20, 40);
     contentLayout->setSpacing(0);
+    contentLayout->addWidget(m_header);
+    contentLayout->addSpacing(6);
     contentLayout->addWidget(m_title);
     contentLayout->addSpacing(8);
     contentLayout->addWidget(m_error);
@@ -104,10 +113,10 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
     m_rowLayout = new QHBoxLayout;
     m_rowLayout->setContentsMargins(0, 0, 0, 0);
     m_rowLayout->setSpacing(0);
-    // Side spacers stretch weakly (1), the content strongly (100):
-    // it grows up to 480 px and the rest is split evenly left and right, centring the row.
+    // The content width is set manually (updateContentWidth), and the side spacers
+    // split the rest evenly, centring the row.
     m_rowLayout->addStretch(1);
-    m_rowLayout->addWidget(content, 100, Qt::AlignTop);
+    m_rowLayout->addWidget(content, 0, Qt::AlignTop);
     m_rowLayout->addStretch(1);
     m_shellLayout->addLayout(m_rowLayout);
     m_shellLayout->addStretch();
@@ -117,6 +126,8 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
     m_scroll->setFrameShape(QFrame::NoFrame);
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_scroll->setWidget(shell);
+    // Get notified of every viewport width change (including when a scrollbar appears).
+    m_scroll->viewport()->installEventFilter(this);
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -126,6 +137,14 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
 
     connect(m_sidebar, &Sidebar::pageRequested, this, &MainWindow::switchTo);
     connect(m_storage, &Storage::saveFailed, this, &MainWindow::showSaveError);
+
+    // Every 15 seconds: refresh the header (the bell depends on time), remove done
+    // tasks older than a day, and rebuild pages if a new day has started.
+    m_today = QDate::currentDate();
+    m_tick.setInterval(15 * 1000);
+    connect(&m_tick, &QTimer::timeout, this, &MainWindow::onTick);
+    m_tick.start();
+    removeExpiredTasks();
 
     m_layoutReady = true;
     restoreWindowState();
@@ -137,11 +156,38 @@ QWidget *MainWindow::page(Page p)
 {
     QWidget *&slot = m_pages[static_cast<int>(p)];  // reference to the array slot
     if (!slot) {
-        // Every section is a placeholder for now; real pages arrive in later stages.
-        slot = new PlaceholderPage;
+        switch (p) {
+        case Page::Home:     slot = new HomePage(m_app); break;
+        case Page::Tasks:    slot = new TasksPage(m_app); break;
+        case Page::Calendar: slot = new CalendarPage(m_app); break;
+        default:             slot = new PlaceholderPage; break;   // sections from later stages
+        }
         m_stack->addWidget(slot);
     }
     return slot;
+}
+
+void MainWindow::removeExpiredTasks()
+{
+    // Check first: if there is nothing to remove, leave the data alone and don't trigger a save.
+    const QDateTime now = QDateTime::currentDateTime();
+    if (TaskLogic::hasExpiredDone(m_app->data(), now))
+        m_app->modify(AppData::Tasks, [&](Data &d) { TaskLogic::removeExpiredDone(d, now); });
+}
+
+void MainWindow::onTick()
+{
+    removeExpiredTasks();
+    m_header->refresh();
+    const QDate today = QDate::currentDate();
+    if (today != m_today) {
+        // New day: "today" in the calendar, tasks snoozed until today, etc. — recompute everything.
+        m_today = today;
+        for (QWidget *w : m_pages) {
+            if (auto *pageBase = qobject_cast<PageBase *>(w))
+                pageBase->refresh();
+        }
+    }
 }
 
 void MainWindow::switchTo(Page p)
@@ -156,7 +202,6 @@ void MainWindow::switchTo(Page p)
             other->setSizePolicy(QSizePolicy::Preferred, other == w ? QSizePolicy::Preferred : QSizePolicy::Ignored);
     }
     m_stack->setCurrentWidget(w);
-    m_stack->adjustSize();
 
     m_current = p;
     m_sidebar->setCurrent(p);
@@ -195,6 +240,25 @@ void MainWindow::updateLayoutMode()
         m_shellLayout->insertWidget(0, m_sideColumn);
     }
     m_sideColumn->show();
+    updateContentWidth();
+}
+
+void MainWindow::updateContentWidth()
+{
+    // Content is at most 480 px and no wider than the free space (minus the menu column in a wide window).
+    int available = m_scroll->viewport()->width();
+    if (m_wide)
+        available -= m_sideColumn->sizeHint().width();
+    const int w = qBound(200, available, kContentMaxWidth);
+    if (m_content->width() != w || m_content->minimumWidth() != w)
+        m_content->setFixedWidth(w);
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_scroll->viewport() && event->type() == QEvent::Resize)
+        updateContentWidth();
+    return QWidget::eventFilter(watched, event);
 }
 
 void MainWindow::resizeEvent(QResizeEvent *event)

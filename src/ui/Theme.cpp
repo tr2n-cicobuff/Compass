@@ -90,7 +90,60 @@ QPushButton:hover { border-color: %4; color: %4; }
 QPushButton:default { border: 2px solid %4; }
 )")
         .arg(p.text.name(), p.bg.name(), p.accentDark.name(), p.accent.name(), p.panel.name(),
-             p.panelBorder.name(), p.muted.name(), p.activeBg.name(), p.muted2.name());
+             p.panelBorder.name(), p.muted.name(), p.activeBg.name(), p.muted2.name())
+        // Next: inputs, buttons, task rows, calendar.
+        // Split into logical chunks so %1, %2... are easy to match against arg().
+        + QStringLiteral(R"(
+QLineEdit { background: %1; border: 2px solid %2; border-radius: 8px; padding: 8px 10px; color: %3;
+            selection-background-color: %4; selection-color: %5; }
+QLineEdit:focus { border-color: %4; }
+QLineEdit#CommentEdit { border: 1px solid %6; border-radius: 6px; padding: 4px 8px; color: %7; font-size: 12px; }
+QLineEdit#CommentEdit:focus { color: %3; border-color: %8; }
+QLineEdit#TimeEdit { border: 1px solid %9; border-radius: 6px; padding: 3px 2px; font-family: "IBM Plex Mono"; font-size: 11px; }
+QLineEdit#TimeEdit:focus { border-color: %4; }
+QLineEdit#TimeEdit[invalid="true"] { border-color: #D97A5A; }
+)")
+              .arg(p.bg.name(), p.panelBorder.name(), p.text.name(), p.accent.name(), p.ink.name(),
+                   p.separator.name(), p.muted.name(), p.accentDark.name(), p.hoverBorder.name())
+        + QStringLiteral(R"(
+QPushButton#AddButton { background: %1; color: %2; border: none; border-radius: 8px; padding: 0;
+                        font-size: 18px; font-weight: 700; min-width: 38px; max-width: 38px; min-height: 38px; }
+QPushButton#AddButton:hover { background: %3; }
+QPushButton#DateButton { background: %4; border: 1px solid %5; border-radius: 6px; color: %6; padding: 3px 7px;
+                         font-family: "IBM Plex Mono"; font-size: 10px; }
+QPushButton#DateButton:hover { border-color: %1; color: %1; }
+QToolButton#TaskAction { background: transparent; border: none; color: %7; padding: 2px 4px; font-size: 13px; }
+QToolButton#TaskAction:hover { color: %8; }
+QToolButton#TaskAction[pinned="true"] { color: %1; }
+QToolButton#LinkButton { background: transparent; border: none; color: %9; font-family: "IBM Plex Mono"; font-size: 11px; }
+QToolButton#LinkButton:hover { color: %1; }
+)")
+              .arg(p.accent.name(), p.ink.name(), p.accent.lighter(112).name(), p.bg.name(), p.hoverBorder.name(),
+                   p.muted.name(), p.muted2.name(), p.text.name(), p.blue.name())
+        + QStringLiteral(R"(
+QLabel#CardTitle { color: #C4D4B4; }
+QLabel#CountBadge { color: %1; background: #1A2733; border-radius: 4px; padding: 1px 7px;
+                    font-family: "IBM Plex Mono"; font-size: 11px; }
+QLabel#TaskText { color: %2; font-size: 13px; }
+QLabel#TaskText[done="true"] { color: %3; }
+QLabel#SmallText { color: %6; font-size: 13px; }
+QLabel#SmallInfo { color: %3; font-family: "IBM Plex Mono"; font-size: 10px; }
+QLabel#DoneLabel { color: %3; }
+QLabel#Hint { background: %4; border-left: 2px solid %5; border-radius: 4px; padding: 8px 10px; color: %6; font-size: 12px; }
+QFrame#DoneGroup { border-top: 1px solid %7; }
+QWidget#RowLine { border-bottom: 1px solid %7; }
+QFrame#MainTaskBox { background: %8; border: 2px solid %5; border-radius: 8px; }
+QLabel#MainTaskText { color: %9; font-size: 14px; font-weight: 600; }
+QLabel#HeaderDate { color: %6; font-family: "IBM Plex Mono"; font-size: 12px; }
+QLabel#HeaderCount { color: %1; font-family: "IBM Plex Mono"; font-size: 11px; }
+QLabel#UrgentDate { color: #D97A5A; font-family: "IBM Plex Mono"; font-size: 10px; }
+QToolButton#CalNav { background: %4; border: 2px solid %10; border-radius: 6px; color: %6; font-size: 14px; }
+QToolButton#CalNav:hover { border-color: %9; color: %9; }
+QLabel#CalMonth { color: %2; }
+QLabel#PopupTitle { color: %9; }
+)")
+              .arg(p.blue.name(), p.text.name(), p.muted2.name(), p.bg.name(), p.accentDark.name(), p.muted.name(),
+                   p.separator.name(), p.activeBg.name(), p.accent.name(), p.hoverBorder.name());
 }
 
 } // namespace
@@ -125,6 +178,9 @@ void apply(const Settings &settings)
     p.panelBorder = mix(p.panel, p.accentDark, 0.22);
     p.activeBg = mix(p.bg, p.accentDark, 0.12);
     p.hoverBorder = mix(p.panel, p.muted, 0.35);
+    p.separator = mix(p.panel, p.accentDark, 0.1);
+    p.cellBorder = mix(p.bg, p.accentDark, 0.2);
+    p.warning = QColor(0xD9, 0x7A, 0x5A);
     g_palette = p;
 
     // The default font is set via setFont, not in the stylesheet: a font-family

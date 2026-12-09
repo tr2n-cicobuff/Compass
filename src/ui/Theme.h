@@ -34,6 +34,9 @@ struct Palette
     QColor activeBg;     // active menu button background
     QColor hoverBorder;
     QColor danger;       // red for "close" and errors
+    QColor separator;    // thin lines between rows
+    QColor cellBorder;   // calendar cell border
+    QColor warning;      // orange bell and red overdue dates
 };
 
 // Register fonts from resources. Once at startup, before any window is created.
