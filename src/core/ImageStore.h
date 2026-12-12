@@ -12,14 +12,16 @@
 namespace compass::ImageStore {
 
 inline constexpr int kMaxWidth = 440;
+inline constexpr int kBackgroundWidth = 1920;   // custom window background image: full screen width
 inline constexpr int kQuality = 85;
 
 // Read an image from disk, scale it down and save it into imagesDir. Returns the file name,
 // or empty if the file is not an image or couldn't be written.
-QString importFile(const QString &path, const QString &imagesDir);
+// maxWidth: the width to scale down to (covers: kMaxWidth, background: kBackgroundWidth).
+QString importFile(const QString &path, const QString &imagesDir, int maxWidth = kMaxWidth);
 
 // Same for an image already in memory (tests, pasting from the clipboard).
-QString save(QImage image, const QString &imagesDir);
+QString save(QImage image, const QString &imagesDir, int maxWidth = kMaxWidth);
 
 // Delete a cover file. Only a bare file name without folders is accepted:
 // even a corrupted data.json can't cause deleting anything outside images/.

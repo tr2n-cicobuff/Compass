@@ -2,10 +2,13 @@
 
 #include "core/AppData.h"
 #include "core/Storage.h"
+#include "system/SingleInstance.h"
+#include "system/Tray.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
 #include <QApplication>
+#include <QCryptographicHash>
 #include <QIcon>
 #include <QMessageBox>
 
@@ -19,6 +22,14 @@ int main(int argc, char *argv[])
     QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/compass.png")));
 
+    // Only one running copy: a second one asks the first to show its window and exits.
+    // The "mailbox" name depends on the data folder, so every user has their own.
+    const QByteArray userKey =
+        QCryptographicHash::hash(Storage::defaultDir().toUtf8(), QCryptographicHash::Md5).toHex().left(12);
+    SingleInstance instance(QStringLiteral("compass-") + QString::fromLatin1(userKey));
+    if (!instance.isPrimary())
+        return 0;
+
     Theme::loadFonts();
 
     AppData data;
@@ -28,8 +39,14 @@ int main(int argc, char *argv[])
     Theme::apply(data.data().settings);
 
     MainWindow window(&data, &storage);
-    window.show();
-    window.showCheckupIfNeeded();
+    QObject::connect(&instance, &SingleInstance::activated, &window, &MainWindow::showFromTray);
+
+    // --minimized: started by autostart, go straight to the tray (if there is one; otherwise show the window as usual).
+    const bool minimized = QCoreApplication::arguments().contains(QStringLiteral("--minimized"));
+    if (!(minimized && window.tray()->available())) {
+        window.show();
+        window.showCheckupIfNeeded();
+    }
 
     // First run or recovery: create data.json right away so the file exists.
     if (loaded != Storage::LoadResult::Loaded)

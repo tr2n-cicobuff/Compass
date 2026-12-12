@@ -10,6 +10,7 @@
 #pragma once
 
 #include <QColor>
+#include <QList>
 #include <QFont>
 #include <QString>
 
@@ -44,6 +45,15 @@ void loadFonts();
 
 // Compute the palette from settings, store it as current and apply the stylesheet app-wide.
 void apply(const Settings &settings);
+
+// Options for the customization tab: preset name and swatch colour.
+struct Swatch
+{
+    QString name;
+    QColor color;
+};
+QList<Swatch> accentSwatches();
+QList<Swatch> backgroundSwatches();   // swatch colour: the card background, slightly lighter so it is visible
 
 // Current palette, for self-painted widgets (menu, mascot...).
 const Palette &palette();

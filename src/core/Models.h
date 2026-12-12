@@ -198,6 +198,7 @@ struct Settings
     QString owlColor = QStringLiteral("brown");
     QStringList hiddenSections;
     bool notificationsEnabled = false;
+    bool closeToTray = false;                 // the close button hides the window to the tray instead of quitting
 
     QJsonObject toJson() const;
     static Settings fromJson(const QJsonObject &o);

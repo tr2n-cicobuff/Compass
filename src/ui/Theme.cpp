@@ -63,8 +63,9 @@ QString buildStyleSheet(const Palette &p)
     // is cheaper than a separate setStyleSheet on every widget.
     return QStringLiteral(R"(
 QWidget { color: %1; }
-#Central, #Shell, #Content { background: %2; }
-QScrollArea { background: %2; border: none; }
+#Central { background: %2; }
+#Shell, #Content { background: transparent; }
+QScrollArea { background: transparent; border: none; }
 QScrollBar:vertical { background: %2; width: 10px; margin: 0; }
 QScrollBar::handle:vertical { background: %3; border-radius: 4px; min-height: 28px; margin: 2px; }
 QScrollBar::handle:vertical:hover { background: %4; }
@@ -243,6 +244,22 @@ void apply(const Settings &settings)
     // on all QWidgets in QSS would override setFont on the logo and titles.
     QApplication::setFont(sans(13));
     qApp->setStyleSheet(buildStyleSheet(p));
+}
+
+QList<Swatch> accentSwatches()
+{
+    QList<Swatch> out;
+    for (const Preset &p : kAccents)
+        out.append({QLatin1String(p.name), QColor::fromRgb(p.first)});
+    return out;
+}
+
+QList<Swatch> backgroundSwatches()
+{
+    QList<Swatch> out;
+    for (const Preset &p : kBackgrounds)
+        out.append({QLatin1String(p.name), QColor::fromRgb(p.second).lighter(260)});
+    return out;
 }
 
 const Palette &palette()

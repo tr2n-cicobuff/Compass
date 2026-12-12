@@ -391,7 +391,8 @@ QJsonObject Settings::toJson() const
                   {QStringLiteral("catColor"), catColor},
                   {QStringLiteral("owlColor"), owlColor},
                   {QStringLiteral("hiddenSections"), QJsonArray::fromStringList(hiddenSections)},
-                  {QStringLiteral("notificationsEnabled"), notificationsEnabled}};
+                  {QStringLiteral("notificationsEnabled"), notificationsEnabled},
+                  {QStringLiteral("closeToTray"), closeToTray}};
     writeText(o, "background", background);
     return o;
 }
@@ -421,6 +422,7 @@ Settings Settings::fromJson(const QJsonObject &o)
     for (const QJsonValue &v : o.value(QLatin1String("hiddenSections")).toArray())
         s.hiddenSections.append(v.toString());
     s.notificationsEnabled = o.value(QLatin1String("notificationsEnabled")).toBool();
+    s.closeToTray = o.value(QLatin1String("closeToTray")).toBool();
     return s;
 }
 

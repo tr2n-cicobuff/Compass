@@ -11,6 +11,8 @@
 
 #include "core/AppData.h"
 #include "core/HomeLogic.h"
+#include "ui/pages/CustomizationPanel.h"
+#include "ui/pages/SettingsPage.h"
 #include "core/ImageStore.h"
 #include "core/SectionLogic.h"
 #include "core/MoodStats.h"
@@ -283,6 +285,46 @@ private slots:
         shootCurrent(QStringLiteral("18_section_calendar.png"));
     }
 
+    void settingsShots()
+    {
+        openWindow(true);
+        open(Page::Settings);
+        auto *page = qobject_cast<SettingsPage *>(m_window->currentWidget());
+        shootCurrent(QStringLiteral("19_settings.png"));
+        page->showGroup(QStringLiteral("customization"));
+        settle();
+        shootCurrent(QStringLiteral("20_customization.png"));
+        page->showGroup(QStringLiteral("help"));
+        settle();
+        shootCurrent(QStringLiteral("21_help.png"));
+
+        // A custom background image and another accent: what a customized Compass can look like.
+        QImage bg(1200, 1600, QImage::Format_RGB32);
+        QPainter p(&bg);
+        QLinearGradient g(0, 0, 1200, 1600);
+        g.setColorAt(0, QColor(0x2A, 0x1E, 0x4A));
+        g.setColorAt(1, QColor(0x0E, 0x2A, 0x3A));
+        p.fillRect(bg.rect(), g);
+        p.setPen(Qt::NoPen);
+        for (int i = 0; i < 40; ++i) {   // "stars" at fixed positions so the screenshot is the same on every run
+            p.setBrush(QColor(255, 255, 255, 40 + (i * 37) % 120));
+            p.drawEllipse(QPoint((i * 397) % 1200, (i * 661) % 1600), 3 + i % 4, 3 + i % 4);
+        }
+        p.end();
+        const QString src = m_tmp.filePath(QStringLiteral("demo-bg.png"));
+        bg.save(src);
+        page->customization()->setBackgroundFile(src);
+        m_app->modify(AppData::Prefs, [](Data &d) {
+            d.settings.accent = QStringLiteral("lavender");
+            d.settings.bgTone = QStringLiteral("midnight");
+            d.settings.mascotType = QStringLiteral("owl");
+        });
+        settle();
+        shootPage(Page::Home, QStringLiteral("22_custom_look.png"), 1000);
+        m_app->modify(AppData::Prefs, [](Data &d) { d.settings = Settings{}; });
+        settle();
+    }
+
     void sections()
     {
         openWindow(true);
@@ -342,7 +384,7 @@ private slots:
     void filesExist()
     {
         const QStringList files = QDir(m_out).entryList({QStringLiteral("*.png")});
-        QVERIFY2(files.size() >= 18, qPrintable(files.join(QLatin1Char(' '))));
+        QVERIFY2(files.size() >= 22, qPrintable(files.join(QLatin1Char(' '))));
     }
 };
 

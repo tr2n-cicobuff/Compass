@@ -16,7 +16,7 @@ endif()
 
 option(COMPASS_BUILD_TESTS "Build unit tests" ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network)
 
 # Common settings for all targets.
 add_library(compass_options INTERFACE)
@@ -43,7 +43,9 @@ add_library(compass_core STATIC
     src/core/ReviewLogic.h src/core/ReviewLogic.cpp
     src/core/ImageStore.h src/core/ImageStore.cpp
     src/core/SectionLogic.h src/core/SectionLogic.cpp
-    src/core/HomeLogic.h src/core/HomeLogic.cpp)
+    src/core/HomeLogic.h src/core/HomeLogic.cpp
+    src/core/NotifyLogic.h src/core/NotifyLogic.cpp
+    src/core/Backup.h src/core/Backup.cpp)
 target_include_directories(compass_core PUBLIC src)
 target_link_libraries(compass_core PUBLIC Qt6::Core Qt6::Gui compass_options)
 
@@ -71,6 +73,7 @@ qt_add_library(compass_ui STATIC
     src/ui/widgets/ReviewForm.h src/ui/widgets/ReviewForm.cpp
     src/ui/widgets/ReviewCard.h src/ui/widgets/ReviewCard.cpp
     src/ui/widgets/HomeWidgets.h src/ui/widgets/HomeWidgets.cpp
+    src/ui/widgets/ToggleSwitch.h src/ui/widgets/ToggleSwitch.cpp
     src/ui/dialogs/CheckupDialog.h src/ui/dialogs/CheckupDialog.cpp
     # pages
     src/ui/pages/PageBase.h src/ui/pages/PageBase.cpp
@@ -84,9 +87,16 @@ qt_add_library(compass_ui STATIC
     src/ui/pages/ReviewsPage.h src/ui/pages/ReviewsPage.cpp
     src/ui/pages/HomeEditorPage.h src/ui/pages/HomeEditorPage.cpp
     src/ui/pages/SettingsPage.h src/ui/pages/SettingsPage.cpp
+    src/ui/pages/CustomizationPanel.h src/ui/pages/CustomizationPanel.cpp
+    src/ui/pages/HelpPanel.h src/ui/pages/HelpPanel.cpp
     src/ui/pages/SectionBuilderPage.h src/ui/pages/SectionBuilderPage.cpp
     src/ui/pages/CustomSectionPage.h src/ui/pages/CustomSectionPage.cpp)
-target_link_libraries(compass_ui PUBLIC compass_core Qt6::Widgets)
+# System: tray, autostart, single instance. Network is needed for QLocalServer.
+target_sources(compass_ui PRIVATE
+    src/system/Tray.h src/system/Tray.cpp
+    src/system/Autostart.h src/system/Autostart.cpp
+    src/system/SingleInstance.h src/system/SingleInstance.cpp)
+target_link_libraries(compass_ui PUBLIC compass_core Qt6::Widgets Qt6::Network)
 # Fonts and the icon are embedded in the binary. qt_add_resources makes sure
 # the static library's resources are linked into both the app and the tests.
 qt_add_resources(compass_ui "compass_resources"
@@ -116,7 +126,7 @@ if(COMPASS_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()
     # Logic tests: core only, no windows.
-    foreach(name tst_storage tst_legacyimport tst_tasklogic tst_moodstats tst_phrases tst_notes tst_reviewlogic tst_sectionlogic tst_homelogic)
+    foreach(name tst_storage tst_legacyimport tst_tasklogic tst_moodstats tst_phrases tst_notes tst_reviewlogic tst_sectionlogic tst_homelogic tst_notifylogic tst_backup)
         qt_add_executable(${name} tests/${name}.cpp)
         target_link_libraries(${name} PRIVATE compass_core Qt6::Test)
         target_compile_definitions(${name} PRIVATE COMPASS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -124,7 +134,7 @@ if(COMPASS_BUILD_TESTS)
     endforeach()
     # GUI tests: create real windows and click buttons.
     # The offscreen platform renders windows in memory; no display needed.
-    foreach(name tst_mainwindow tst_tasks_gui tst_mood_gui tst_sections_gui tst_home_gui tst_custom_gui tst_screenshots)
+    foreach(name tst_mainwindow tst_tasks_gui tst_mood_gui tst_sections_gui tst_home_gui tst_custom_gui tst_system tst_settings_gui tst_screenshots)
         qt_add_executable(${name} tests/${name}.cpp)
         target_link_libraries(${name} PRIVATE compass_ui Qt6::Test)
         add_test(NAME ${name} COMMAND ${name} -platform offscreen)

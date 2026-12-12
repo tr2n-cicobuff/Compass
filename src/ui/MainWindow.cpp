@@ -11,7 +11,11 @@
 #include "core/MoodStats.h"
 #include "core/TaskLogic.h"
 #include "dialogs/CheckupDialog.h"
+#include "core/ImageStore.h"
+#include "core/NotifyLogic.h"
 #include "core/SectionLogic.h"
+#include "system/Tray.h"
+#include "widgets/MascotWidget.h"
 #include "pages/CalendarPage.h"
 #include "pages/CustomSectionPage.h"
 #include "pages/HomeEditorPage.h"
@@ -26,12 +30,14 @@
 #include "pages/PlaceholderPage.h"
 #include "pages/TasksPage.h"
 
+#include <QApplication>
 #include <QBoxLayout>
 #include <QCloseEvent>
 #include <QFile>
 #include <QGraphicsDropShadowEffect>
 #include <QGuiApplication>
 #include <QLabel>
+#include <QPainter>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -138,6 +144,7 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
     m_shellLayout->addStretch();
 
     m_scroll = new QScrollArea(this);
+    m_scroll->viewport()->setAutoFillBackground(false);   // the window background (and image) shows through the scroll area
     m_scroll->setWidgetResizable(true);
     m_scroll->setFrameShape(QFrame::NoFrame);
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -153,6 +160,18 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
 
     connect(m_sidebar, &Sidebar::pageRequested, this, &MainWindow::switchTo);
     connect(m_sidebar, &Sidebar::sectionRequested, this, &MainWindow::openSection);
+
+    // ---- tray and notifications ----
+    m_tray = new Tray(this);
+    connect(m_tray, &Tray::openRequested, this, &MainWindow::showFromTray);
+    connect(m_tray, &Tray::quitRequested, this, &MainWindow::quitApp);
+    m_lastNotifyCheck = QDateTime::currentDateTime();   // no reminders for old deadlines after start-up
+
+    // Settings changed (by hand or after an import): repaint the window right away.
+    connect(m_app, &AppData::changed, this, [this](AppData::Parts parts) {
+        if (parts & AppData::Prefs)
+            applySettings();
+    });
     // Custom sections added, renamed or deleted: update the menu and pages.
     connect(m_app, &AppData::changed, this, [this](AppData::Parts parts) {
         if (parts & AppData::Sections)
@@ -171,6 +190,7 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
 
     m_layoutReady = true;
     restoreWindowState();
+    applySettings();   // hidden sections and background image from the saved settings
     updateLayoutMode();
     switchTo(Page::Home);
 }
@@ -198,7 +218,12 @@ QWidget *MainWindow::page(Page p)
         case Page::Projects: slot = new ProjectsPage(m_app); break;
         case Page::Journal:  slot = new JournalPage(m_app); break;
         case Page::Settings: {
-            auto *settings = new SettingsPage(m_app);
+            auto *settings = new SettingsPage(m_app, m_storage);
+            settings->setTrayAvailable(m_tray->available());
+            connect(settings, &SettingsPage::testNotificationRequested, this, [this] {
+                m_tray->notify(QStringLiteral("Compass: test"),
+                               QStringLiteral("If you can see this notification, everything works!"));
+            });
             connect(settings, &SettingsPage::newSectionRequested, this, [this] { openSectionBuilder(QString()); });
             connect(settings, &SettingsPage::editSectionRequested, this, &MainWindow::openSectionBuilder);
             slot = settings;
@@ -232,6 +257,7 @@ bool MainWindow::showCheckupIfNeeded()
 
 void MainWindow::onTick()
 {
+    checkNotifications(QDateTime::currentDateTime());
     removeExpiredTasks();
     m_header->refresh();
     const QDate today = QDate::currentDate();
@@ -437,7 +463,97 @@ void MainWindow::closeEvent(QCloseEvent *event)
 {
     QSettings ini(settingsFile(), QSettings::IniFormat);
     ini.setValue(QStringLiteral("geometry"), saveGeometry());
+    // "keep running in the tray": the close button only hides the window, the app keeps running
+    // (and keeps sending reminders). Quit from the tray icon menu.
+    if (!m_quitting && m_app->data().settings.closeToTray && m_tray->available()) {
+        hide();
+        event->ignore();
+        if (!m_trayHintShown) {
+            m_trayHintShown = true;
+            m_tray->notify(QStringLiteral("Compass is still running"),
+                           QStringLiteral("It's in the tray. Right-click the icon to quit."));
+        }
+        return;
+    }
     QWidget::closeEvent(event);
+    qApp->quit();   // the window is really closed: the app quits even if there is a tray
+}
+
+void MainWindow::checkNotifications(const QDateTime &now)
+{
+    const QDateTime from = m_lastNotifyCheck;
+    m_lastNotifyCheck = now;
+    if (!m_app->data().settings.notificationsEnabled)
+        return;
+    for (const NotifyLogic::Reminder &r : NotifyLogic::due(m_app->data(), from, now))
+        m_tray->notify(r.title, r.body);
+}
+
+void MainWindow::showFromTray()
+{
+    show();
+    if (isMinimized())
+        showNormal();
+    raise();
+    activateWindow();
+}
+
+void MainWindow::quitApp()
+{
+    m_quitting = true;
+    close();
+}
+
+void MainWindow::applySettings()
+{
+    const Settings &s = m_app->data().settings;
+    Theme::apply(s);   // new style for the whole app: widgets repaint themselves
+    m_header->mascot()->setFromSettings(s);
+    // Some colours are baked into text when pages are built (check-in rows, energy dots),
+    // so those pages are rebuilt: the visible one now, the others when opened.
+    for (int i = 0; i < m_stack->count(); ++i) {
+        if (auto *pageBase = qobject_cast<PageBase *>(m_stack->widget(i)))
+            pageBase->refresh();
+    }
+
+    // Hidden menu sections. If the open one was hidden, go to home.
+    for (int i = 0; i < kPageCount; ++i) {
+        const PageInfo &info = kPages[i];
+        if (info.hideable)
+            m_sidebar->setHidden(static_cast<Page>(i), s.hiddenSections.contains(QLatin1String(info.key)));
+    }
+    if (m_currentSection.isEmpty() && m_stack->currentWidget() == m_pages[static_cast<int>(m_current)]
+        && s.hiddenSections.contains(QLatin1String(pageInfo(m_current).key)))
+        switchTo(Page::Home);
+
+    // Custom background image: read the file only if it changed.
+    if (s.background != m_backgroundFile) {
+        m_backgroundFile = s.background;
+        m_background = s.background.isEmpty() ? QPixmap()
+                                              : QPixmap(ImageStore::path(s.background, m_storage->imagesDir()));
+        m_backgroundScaled = QPixmap();
+    }
+    update();
+}
+
+void MainWindow::paintEvent(QPaintEvent *event)
+{
+    QWidget::paintEvent(event);   // background from the style sheet (#Central)
+    if (m_background.isNull())
+        return;
+    QPainter p(this);
+    const QRect area = rect().adjusted(0, m_titleBar->height(), 0, 0);
+    if (m_backgroundScaled.size() != area.size()) {
+        // Like background-size: cover: fill everything, crop the rest around the centre.
+        const QPixmap scaled = m_background.scaled(area.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        m_backgroundScaled = scaled.copy((scaled.width() - area.width()) / 2, (scaled.height() - area.height()) / 2,
+                                         area.width(), area.height());
+    }
+    p.drawPixmap(area.topLeft(), m_backgroundScaled);
+    // Veil in the background colour: the image shows, the text stays readable.
+    QColor veil = Theme::palette().bg;
+    veil.setAlpha(190);
+    p.fillRect(area, veil);
 }
 
 } // namespace compass

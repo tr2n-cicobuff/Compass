@@ -18,6 +18,8 @@
 #include "core/Phrases.h"
 
 #include <QDate>
+#include <QDateTime>
+#include <QPixmap>
 #include <QHash>
 #include <QTimer>
 #include <QWidget>
@@ -52,7 +54,13 @@ public:
     // Morning check-up over the window if there are no check-ins today. Returns true if shown.
     bool showCheckupIfNeeded();
     Page currentPage() const { return m_current; }
-    QWidget *currentWidget() const;   // what is open now (including screens without a menu button)
+    QWidget *currentWidget() const;                  // what is open now (including screens without a menu button)
+
+    // ---- system (stage 6) ----
+    class Tray *tray() const { return m_tray; }
+    void checkNotifications(const QDateTime &now);   // deadline reminders from the previous check up to now
+    void showFromTray();                             // show the window (tray, second instance)
+    void quitApp();                                  // really quit, even if the close button hides to the tray
 
 public slots:
     void showSaveError(const QString &error);
@@ -62,6 +70,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
 
 private:
     QWidget *page(Page page);        // create the page if it does not exist yet
@@ -73,6 +82,7 @@ private:
     void restoreWindowState();
     void showScreen(QWidget *w, const QString &title);   // show a page in the stack
     void syncSections();                           // custom section buttons and pages
+    void applySettings();                          // theme, mascot, hidden sections, background
 
     AppData *m_app;
     Storage *m_storage;
@@ -100,6 +110,14 @@ private:
     QTimer m_tick;
     Phrases m_phrases;
     QDate m_today;
+
+    class Tray *m_tray = nullptr;
+    QDateTime m_lastNotifyCheck;
+    QPixmap m_background;          // custom background image (empty: none)
+    QString m_backgroundFile;
+    QPixmap m_backgroundScaled;    // already scaled to the window: scaling on every paint is expensive
+    bool m_quitting = false;
+    bool m_trayHintShown = false;
 };
 
 } // namespace compass
