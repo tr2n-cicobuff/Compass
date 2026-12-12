@@ -1,5 +1,6 @@
 // main.cpp — entry point: load data, apply the theme, open the window.
 
+#include "app/Version.h"
 #include "core/AppData.h"
 #include "core/Storage.h"
 #include "system/SingleInstance.h"
@@ -19,7 +20,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     // Qt picks the data folder from the application name: .../AppData/Roaming/Compass
     QApplication::setApplicationName(QStringLiteral("Compass"));
-    QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QApplication::setApplicationVersion(QStringLiteral(COMPASS_VERSION));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/compass.png")));
 
     // Only one running copy: a second one asks the first to show its window and exits.

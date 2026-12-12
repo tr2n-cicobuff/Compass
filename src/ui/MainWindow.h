@@ -58,6 +58,7 @@ public:
 
     // ---- system (stage 6) ----
     class Tray *tray() const { return m_tray; }
+    class WindowResizer *resizer() const { return m_resizer; }
     void checkNotifications(const QDateTime &now);   // deadline reminders from the previous check up to now
     void showFromTray();                             // show the window (tray, second instance)
     void quitApp();                                  // really quit, even if the close button hides to the tray
@@ -77,7 +78,7 @@ private:
     void updateLayoutMode();         // menu on the left or on top, depending on window width
     QString settingsFile() const;    // window.ini: window size and position
     void removeExpiredTasks();
-    void updateContentWidth();       // content column width: up to 480 px
+    void updateContentWidth();       // content column width: 480 / 640 / 900 px
     void onTick();
     void restoreWindowState();
     void showScreen(QWidget *w, const QString &title);   // show a page in the stack
@@ -94,6 +95,7 @@ private:
     QBoxLayout *m_shellLayout = nullptr;
     QBoxLayout *m_rowLayout = nullptr;
     QWidget *m_content = nullptr;
+    QWidget *m_balance = nullptr;    // empty space on the right as wide as the menu: content centred in the window
     Header *m_header = nullptr;
     QLabel *m_title = nullptr;
     QLabel *m_error = nullptr;
@@ -112,6 +114,7 @@ private:
     QDate m_today;
 
     class Tray *m_tray = nullptr;
+    class WindowResizer *m_resizer = nullptr;
     QDateTime m_lastNotifyCheck;
     QPixmap m_background;          // custom background image (empty: none)
     QString m_backgroundFile;

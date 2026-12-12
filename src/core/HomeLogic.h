@@ -32,9 +32,12 @@ QList<HomeWidget> available(const Data &data);
 QString label(const Data &data, const HomeWidget &widget);
 
 // index is the position in layout(). Unknown widgets are removed from data.home in the process.
-bool addWidget(Data &data, const HomeWidget &widget);       // at the end; a duplicate → false
+// A new widget goes to the end, into the column with fewer widgets. A duplicate returns false.
+bool addWidget(Data &data, const HomeWidget &widget);
 bool moveWidget(Data &data, int index, int delta);           // -1 up, +1 down
 bool removeWidget(Data &data, int index);
+// Widget column in a wide window (0: left, 1: right).
+bool setColumn(Data &data, int index, int column);
 
 // ---- schedule ----
 

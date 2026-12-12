@@ -32,8 +32,17 @@ QString keyOf(const HomeWidget &w)
 HomePage::HomePage(AppData *app, QWidget *parent)
     : PageBase(app, AppData::Tasks | AppData::Checkins | AppData::Home | AppData::Sections, parent)
 {
-    m_column = new QVBoxLayout;
-    m_column->setSpacing(16);
+    // Two columns side by side. In one-column mode the right one is empty with stretch 0,
+    // and the left one takes the full width.
+    m_left = new QVBoxLayout;
+    m_left->setSpacing(16);
+    m_right = new QVBoxLayout;
+    m_right->setSpacing(16);
+    m_columns = new QHBoxLayout;
+    m_columns->setSpacing(16);
+    m_columns->addLayout(m_left, 1);
+    m_columns->addLayout(m_right, 0);
+    auto *columns = m_columns;
 
     m_emptyHint = Kit::emptyState(QStringLiteral("the home page is empty, add widgets below"), this);
 
@@ -45,7 +54,7 @@ HomePage::HomePage(AppData *app, QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(12);
     layout->addWidget(m_emptyHint);
-    layout->addLayout(m_column);
+    layout->addLayout(columns);
     layout->addWidget(customize, 0, Qt::AlignHCenter);
     layout->addStretch();
 }
@@ -154,21 +163,14 @@ void HomePage::rebuild()
         it = m_widgets.erase(it);
     }
 
-    // 2. Place them in order (creating new ones). takeAt only takes items out of the layout;
-    //    the cards themselves stay alive.
-    while (m_column->count() > 0)
-        delete m_column->takeAt(0);
+    // 2. Create the missing cards and place them in columns.
     for (const HomeWidget &w : layout) {
-        QWidget *card = m_widgets.value(keyOf(w));
-        if (!card) {
-            card = create(w);
-            if (!card)
-                continue;
-            m_widgets.insert(keyOf(w), card);
+        if (!m_widgets.contains(keyOf(w))) {
+            if (QWidget *card = create(w))
+                m_widgets.insert(keyOf(w), card);
         }
-        m_column->addWidget(card);
-        card->show();
     }
+    placeCards();
     m_emptyHint->setVisible(layout.isEmpty());
 
     // 3. Refresh the content.
@@ -179,6 +181,52 @@ void HomePage::rebuild()
         if (auto *card = qobject_cast<HomeCard *>(w))
             card->refresh();
     }
+}
+
+bool HomePage::usesBothColumns() const
+{
+    bool left = false, right = false;
+    for (const HomeWidget &w : H::layout(app()->data())) {
+        if (!m_widgets.contains(keyOf(w)))
+            continue;
+        (w.column == 1 ? right : left) = true;
+    }
+    return left && right;
+}
+
+void HomePage::placeCards()
+{
+    const bool both = usesBothColumns();
+    m_twoColumns = both && width() >= kTwoColumnsFrom;
+    // takeAt only removes items from the layout; the cards themselves stay alive.
+    for (QVBoxLayout *column : {m_left, m_right}) {
+        while (column->count() > 0)
+            delete column->takeAt(0);
+    }
+    for (const HomeWidget &w : H::layout(app()->data())) {
+        QWidget *card = m_widgets.value(keyOf(w));
+        if (!card)
+            continue;
+        (m_twoColumns && w.column == 1 ? m_right : m_left)->addWidget(card);
+        card->show();
+    }
+    // Columns stick to the top: a short column doesn't stretch its cards.
+    m_left->addStretch();
+    if (m_twoColumns)
+        m_right->addStretch();
+    m_columns->setStretch(1, m_twoColumns ? 1 : 0);
+    if (both != m_usedBoth) {
+        m_usedBoth = both;
+        emit columnsChanged();
+    }
+    refreshTaskOfDay();   // show() above also showed an empty "task of the day"; hide it again if there is none
+}
+
+void HomePage::resizeEvent(QResizeEvent *event)
+{
+    PageBase::resizeEvent(event);
+    if ((m_usedBoth && width() >= kTwoColumnsFrom) != m_twoColumns)
+        placeCards();
 }
 
 void HomePage::refreshTaskOfDay()

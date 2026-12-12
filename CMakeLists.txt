@@ -3,7 +3,7 @@
 # so core is compiled only once.
 
 cmake_minimum_required(VERSION 3.19)
-project(Compass VERSION 0.1.0 LANGUAGES CXX)
+project(Compass VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,6 +47,9 @@ add_library(compass_core STATIC
     src/core/NotifyLogic.h src/core/NotifyLogic.cpp
     src/core/Backup.h src/core/Backup.cpp)
 target_include_directories(compass_core PUBLIC src)
+# The version number goes into one generated header, used by both the about card and main.cpp.
+configure_file(src/app/Version.h.in ${CMAKE_BINARY_DIR}/generated/app/Version.h @ONLY)
+target_include_directories(compass_core PUBLIC ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(compass_core PUBLIC Qt6::Core Qt6::Gui compass_options)
 
 # ---- UI: also a library, so GUI tests can create real windows ----
@@ -57,6 +60,7 @@ qt_add_library(compass_ui STATIC
     src/ui/TitleBar.h src/ui/TitleBar.cpp
     src/ui/Sidebar.h src/ui/Sidebar.cpp
     src/ui/MainWindow.h src/ui/MainWindow.cpp
+    src/ui/WindowResizer.h src/ui/WindowResizer.cpp
     src/ui/Header.h src/ui/Header.cpp
     src/ui/MascotArt.h
     # widgets
@@ -116,10 +120,36 @@ qt_add_resources(compass_ui "compass_resources"
 # ---- application ----
 set(APP_SOURCES src/main.cpp)
 if(WIN32)
-    list(APPEND APP_SOURCES resources/compass.rc)   # .exe icon
+    # Icon and version in the .exe properties; the .rc is generated from a template with the version number.
+    configure_file(resources/compass.rc.in ${CMAKE_BINARY_DIR}/generated/compass.rc @ONLY)
+    list(APPEND APP_SOURCES ${CMAKE_BINARY_DIR}/generated/compass.rc)
 endif()
 qt_add_executable(Compass WIN32 ${APP_SOURCES})
 target_link_libraries(Compass PRIVATE compass_ui)
+
+# ---- ready-to-ship folder: cmake --build . --target deploy ----
+# Puts Compass.exe and all required Qt DLLs (windeployqt) into deploy/Compass and packs a zip.
+# The target is not part of the normal build; it runs only when named.
+if(WIN32)
+    find_program(WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin")
+    if(WINDEPLOYQT)
+        set(DEPLOY_DIR ${CMAKE_BINARY_DIR}/deploy/Compass)
+        add_custom_target(deploy
+            COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_BINARY_DIR}/deploy
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${DEPLOY_DIR}
+            COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:Compass> ${DEPLOY_DIR}
+            COMMAND ${WINDEPLOYQT} --release --no-translations --no-system-d3d-compiler
+                    --no-opengl-sw ${DEPLOY_DIR}/$<TARGET_FILE_NAME:Compass>
+            COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/LICENSE ${DEPLOY_DIR}
+            COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_BINARY_DIR}/deploy
+                    ${CMAKE_COMMAND} -E tar cf Compass-${PROJECT_VERSION}-windows.zip --format=zip Compass
+            DEPENDS Compass
+            COMMENT "Packing Compass ${PROJECT_VERSION} with windeployqt"
+            VERBATIM)
+    else()
+        message(STATUS "windeployqt not found: the deploy target is unavailable")
+    endif()
+endif()
 
 # ---- tests ----
 if(COMPASS_BUILD_TESTS)
@@ -134,7 +164,7 @@ if(COMPASS_BUILD_TESTS)
     endforeach()
     # GUI tests: create real windows and click buttons.
     # The offscreen platform renders windows in memory; no display needed.
-    foreach(name tst_mainwindow tst_tasks_gui tst_mood_gui tst_sections_gui tst_home_gui tst_custom_gui tst_system tst_settings_gui tst_screenshots)
+    foreach(name tst_mainwindow tst_layout_gui tst_tasks_gui tst_mood_gui tst_sections_gui tst_home_gui tst_custom_gui tst_system tst_settings_gui tst_screenshots)
         qt_add_executable(${name} tests/${name}.cpp)
         target_link_libraries(${name} PRIVATE compass_ui Qt6::Test)
         add_test(NAME ${name} COMMAND ${name} -platform offscreen)

@@ -337,12 +337,15 @@ QJsonObject HomeWidget::toJson() const
 {
     QJsonObject o{{QStringLiteral("type"), type}};
     writeText(o, "param", param);
+    if (column != 0)
+        o.insert(QStringLiteral("column"), column);   // the left column is the default, not written
     return o;
 }
 
 HomeWidget HomeWidget::fromJson(const QJsonObject &o)
 {
-    return {o.value(QLatin1String("type")).toString(), o.value(QLatin1String("param")).toString()};
+    return {o.value(QLatin1String("type")).toString(), o.value(QLatin1String("param")).toString(),
+            o.value(QLatin1String("column")).toInt() == 1 ? 1 : 0};
 }
 
 // ---------------- ScheduleItem / ChecklistItem ----------------

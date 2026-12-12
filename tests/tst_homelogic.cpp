@@ -3,7 +3,9 @@
 #include "core/HomeLogic.h"
 #include "core/SectionLogic.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QTest>
 
 using namespace compass;
@@ -81,6 +83,55 @@ private slots:
         // The editor index is the layout() index: remove "tasks" at index 0.
         QVERIFY(H::removeWidget(d, 0));
         QVERIFY(d.home.isEmpty());
+    }
+
+    // Stage 7: a new widget goes to the column with fewer widgets (on a tie, the left one).
+    void addWidgetBalancesColumns()
+    {
+        Data d;
+        d.home.clear();   // empty home
+        QVERIFY(H::addWidget(d, w(H::kTasks)));
+        QVERIFY(H::addWidget(d, w(H::kCheckin)));
+        QVERIFY(H::addWidget(d, w(H::kSchedule)));
+        QCOMPARE(d.home.at(0).column, 0);
+        QCOMPARE(d.home.at(1).column, 1);
+        QCOMPARE(d.home.at(2).column, 0);
+    }
+
+    void setColumn()
+    {
+        Data d;
+        const int last = d.home.size() - 1;
+        const int before = d.home.at(last).column;
+        QVERIFY(H::setColumn(d, last, 1 - before));
+        QCOMPARE(d.home.at(last).column, 1 - before);
+        QVERIFY(!H::setColumn(d, last, 1 - before));   // already there
+        QVERIFY(!H::setColumn(d, last, 2));            // no such column
+        QVERIFY(!H::setColumn(d, -1, 0));
+        QVERIFY(!H::setColumn(d, d.home.size(), 0));
+        // The top-to-bottom order doesn't change.
+        QCOMPARE(types(d.home), types(H::layout(d)));
+    }
+
+    // The column is written to JSON only when it is the right one, so old files don't change.
+    void columnInJson()
+    {
+        Data d;
+        d.home[0].column = 1;
+        d.home[1].column = 0;
+        const QJsonObject json = d.toJson();
+        const QJsonArray arr = json.value(QLatin1String("home")).toArray();
+        QCOMPARE(arr.at(0).toObject().value(QLatin1String("column")).toInt(), 1);
+        QVERIFY(!arr.at(1).toObject().contains(QLatin1String("column")));
+
+        QJsonObject broken = json;
+        QJsonArray a2 = arr;
+        QJsonObject first = a2.at(0).toObject();
+        first.insert(QLatin1String("column"), 7);   // garbage reads as left
+        a2.replace(0, first);
+        broken.insert(QLatin1String("home"), a2);
+        QCOMPARE(Data::fromJson(broken).home.at(0).column, 0);
+        QCOMPARE(Data::fromJson(json).home.at(0).column, 1);
     }
 
     void schedule()

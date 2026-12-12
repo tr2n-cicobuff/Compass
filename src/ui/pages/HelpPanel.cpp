@@ -2,7 +2,10 @@
 
 #include "HelpPanel.h"
 
+#include "app/Version.h"
 #include "ui/widgets/Kit.h"
+
+#include <QLabel>
 
 #include <QBoxLayout>
 
@@ -51,6 +54,19 @@ HelpPanel::HelpPanel(QWidget *parent)
         card->body()->addWidget(Kit::hint(QLatin1String(t.text), card));
         v->addWidget(card);
     }
+
+    // About: the version and where the app came from.
+    auto *about = new Kit::Card(QStringLiteral("about"), this);
+    about->setObjectName(QStringLiteral("AboutCard"));
+    auto *version = new QLabel(QStringLiteral("Compass %1").arg(QLatin1String(COMPASS_VERSION)), about);
+    version->setObjectName(QStringLiteral("AboutVersion"));
+    about->body()->addWidget(version);
+    about->body()->addWidget(Kit::hint(
+        QStringLiteral("A personal desktop compass: tasks, calendar, mood, journal and your own sections. "
+                       "It started as an HTML app on Tauri and was rewritten in C++ and Qt 6. "
+                       "Free for non-commercial use (PolyForm Noncommercial 1.0.0)."),
+        about));
+    v->addWidget(about);
 }
 
 } // namespace compass

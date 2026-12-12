@@ -33,6 +33,7 @@ HomeEditorPage::HomeEditorPage(AppData *app, QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(16);
     layout->addWidget(Kit::hint(QStringLiteral("widgets show up on the home page in this order. "
+                                               "In a wide window the home page has two columns: ← → choose the column. "
                                                "Your own sections can be added here too."),
                                 this));
     layout->addWidget(m_current);
@@ -55,6 +56,17 @@ void HomeEditorPage::rebuild()
         row->setAttribute(Qt::WA_StyledBackground);
         auto *name = new QLabel(HomeLogic::label(d, current[i]), row);
         name->setObjectName(QStringLiteral("TaskText"));
+        // ← → choose the column in a wide window. The current column's button is disabled and highlighted.
+        auto *left = Kit::actionButton(QStringLiteral("←"), QStringLiteral("left column"), row);
+        auto *right = Kit::actionButton(QStringLiteral("→"), QStringLiteral("right column"), row);
+        left->setEnabled(current[i].column != 0);
+        right->setEnabled(current[i].column != 1);
+        left->setProperty("current", current[i].column == 0);
+        right->setProperty("current", current[i].column == 1);
+        connect(left, &QToolButton::clicked, this,
+                [this, i] { app()->modify(AppData::Home, [&](Data &data) { HomeLogic::setColumn(data, i, 0); }); });
+        connect(right, &QToolButton::clicked, this,
+                [this, i] { app()->modify(AppData::Home, [&](Data &data) { HomeLogic::setColumn(data, i, 1); }); });
         auto *up = Kit::actionButton(QStringLiteral("↑"), QStringLiteral("move up"), row);
         auto *down = Kit::actionButton(QStringLiteral("↓"), QStringLiteral("move down"), row);
         auto *remove = Kit::actionButton(QStringLiteral("✕"), QStringLiteral("remove"), row);
@@ -70,6 +82,9 @@ void HomeEditorPage::rebuild()
         h->setContentsMargins(4, 8, 0, 8);
         h->setSpacing(6);
         h->addWidget(name, 1);
+        h->addWidget(left);
+        h->addWidget(right);
+        h->addSpacing(8);
         h->addWidget(up);
         h->addWidget(down);
         h->addWidget(remove);

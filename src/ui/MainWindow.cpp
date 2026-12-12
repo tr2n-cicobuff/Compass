@@ -14,6 +14,7 @@
 #include "core/ImageStore.h"
 #include "core/NotifyLogic.h"
 #include "core/SectionLogic.h"
+#include "WindowResizer.h"
 #include "system/Tray.h"
 #include "widgets/MascotWidget.h"
 #include "pages/CalendarPage.h"
@@ -49,7 +50,11 @@ namespace compass {
 namespace {
 
 constexpr int kWideFrom = 700;       // from this width the menu goes to the left (like @media in HTML)
-constexpr int kContentMaxWidth = 480;
+// Content column width: 480 in a narrow window; in a wide one, home up to 900 (two columns)
+// and other sections up to 640, since longer task and journal lines are harder to read.
+constexpr int kNarrowMaxWidth = 480;
+constexpr int kHomeMaxWidth = 900;
+constexpr int kPageMaxWidth = 640;
 
 // Hard text shadow without blur, like text-shadow in HTML.
 void addTextShadow(QWidget *w, int offset)
@@ -139,6 +144,11 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
     // split the rest evenly, centring the row.
     m_rowLayout->addStretch(1);
     m_rowLayout->addWidget(content, 0, Qt::AlignTop);
+    // Counterweight to the menu on the right: an empty widget as wide as the menu column, so the content sits
+    // in the centre of the window with the menu to its left (instead of centring the menu + content pair).
+    m_balance = new QWidget;
+    m_balance->hide();
+    m_rowLayout->addWidget(m_balance);
     m_rowLayout->addStretch(1);
     m_shellLayout->addLayout(m_rowLayout);
     m_shellLayout->addStretch();
@@ -190,7 +200,8 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
 
     m_layoutReady = true;
     restoreWindowState();
-    applySettings();   // hidden sections and background image from the saved settings
+    applySettings();                       // hidden sections and background image from the saved settings
+    m_resizer = new WindowResizer(this);   // edge resizing (a frameless window has none of its own)
     updateLayoutMode();
     switchTo(Page::Home);
 }
@@ -207,6 +218,7 @@ QWidget *MainWindow::page(Page p)
             connect(home, &HomePage::editRequested, this, &MainWindow::openHomeEditor);
             connect(home, &HomePage::sectionRequested, this, &MainWindow::openSection);
             connect(home, &HomePage::calendarRequested, this, &MainWindow::openCalendarOn);
+            connect(home, &HomePage::columnsChanged, this, &MainWindow::updateContentWidth);
             slot = home;
             break;
         }
@@ -291,6 +303,7 @@ void MainWindow::showScreen(QWidget *w, const QString &title)
         other->setSizePolicy(QSizePolicy::Preferred, other == w ? QSizePolicy::Preferred : QSizePolicy::Ignored);
     }
     m_stack->setCurrentWidget(w);
+    updateContentWidth();   // in a wide window home has a wider column than other sections
     m_title->setText(title);
     m_scroll->verticalScrollBar()->setValue(0);
 }
@@ -412,13 +425,20 @@ void MainWindow::updateLayoutMode()
 
 void MainWindow::updateContentWidth()
 {
-    // Content is at most 480 px and no wider than the free space (minus the menu column in a wide window).
-    int available = m_scroll->viewport()->width();
-    if (m_wide)
-        available -= m_sideColumn->sizeHint().width();
-    const int w = qBound(200, available, kContentMaxWidth);
+    // Content is no wider than the limit and the free space (minus the menu column in a wide window).
+    const int viewport = m_scroll->viewport()->width();
+    const int side = m_wide ? m_sideColumn->sizeHint().width() : 0;
+    // Wide home (900) only when widgets are in both columns.
+    auto *home = qobject_cast<HomePage *>(m_stack->currentWidget());
+    const int limit = !m_wide ? kNarrowMaxWidth : (home && home->usesBothColumns()) ? kHomeMaxWidth : kPageMaxWidth;
+    const int w = qBound(200, viewport - side, limit);
     if (m_content->width() != w || m_content->minimumWidth() != w)
         m_content->setFixedWidth(w);
+    // The right counterweight takes what fits, up to the menu width. When space is short it shrinks
+    // first, so the content shifts right instead of getting narrower.
+    const int balance = m_wide ? qBound(0, viewport - side - w, side) : 0;
+    m_balance->setFixedWidth(balance);
+    m_balance->setVisible(balance > 0);
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)

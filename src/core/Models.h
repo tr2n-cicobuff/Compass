@@ -156,7 +156,9 @@ struct HomeWidget
 {
     QString type;
     QString param;
+    int column = 0;   // in a wide window: 0 is the left column, 1 the right (narrow: everything in one)
 
+    // The same widget means same type and parameter; the column is only its place.
     bool operator==(const HomeWidget &o) const { return type == o.type && param == o.param; }
 
     QJsonObject toJson() const;
@@ -231,7 +233,7 @@ struct Data
     // Default home page: task of the day, check-in, tasks.
     static QList<HomeWidget> defaultHome()
     {
-        return {{QStringLiteral("taskOfDay"), {}}, {QStringLiteral("checkin"), {}}, {QStringLiteral("tasks"), {}}};
+        return {{QStringLiteral("taskOfDay"), {}, 0}, {QStringLiteral("checkin"), {}, 1}, {QStringLiteral("tasks"), {}, 0}};
     }
 };
 

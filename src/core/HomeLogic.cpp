@@ -90,7 +90,11 @@ bool addWidget(Data &data, const HomeWidget &widget)
     normalize(data);
     if (!isShowable(data, widget) || data.home.contains(widget))
         return false;
-    data.home.append(widget);
+    // The column with fewer widgets; on a tie, the left one.
+    const auto right = std::count_if(data.home.cbegin(), data.home.cend(), [](const HomeWidget &w) { return w.column == 1; });
+    HomeWidget w = widget;
+    w.column = right < data.home.size() - right ? 1 : 0;
+    data.home.append(w);
     return true;
 }
 
@@ -110,6 +114,15 @@ bool removeWidget(Data &data, int index)
     if (index < 0 || index >= data.home.size())
         return false;
     data.home.removeAt(index);
+    return true;
+}
+
+bool setColumn(Data &data, int index, int column)
+{
+    normalize(data);
+    if (index < 0 || index >= data.home.size() || (column != 0 && column != 1) || data.home[index].column == column)
+        return false;
+    data.home[index].column = column;
     return true;
 }
 

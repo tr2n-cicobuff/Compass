@@ -192,6 +192,7 @@ QToolButton#JournalNav { background: %1; border: 2px solid %6; border-radius: 6p
 QToolButton#JournalNav:hover { border-color: %4; color: %4; }
 QToolButton#JournalNav:disabled { color: %10; border-color: %11; }
 QToolButton#TaskAction:disabled { color: %11; }
+QToolButton#TaskAction[current="true"]:disabled { color: %4; }
 QLabel#ScheduleTime { color: %4; font-family: "IBM Plex Mono"; font-size: 12px; }
 QCheckBox#FieldCheck { color: %5; spacing: 10px; font-size: 13px; }
 QCheckBox#FieldCheck::indicator { width: 16px; height: 16px; border: 2px solid %2; border-radius: 4px; background: %1; }

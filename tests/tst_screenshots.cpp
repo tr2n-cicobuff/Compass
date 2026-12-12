@@ -325,6 +325,26 @@ private slots:
         settle();
     }
 
+    // Stage 7: wide window, home in two columns, other sections up to 640 px.
+    void wideShots()
+    {
+        openWindow(true);
+        m_app->modify(AppData::Home, [](Data &d) {
+            d.home = {{QLatin1String(HomeLogic::kTaskOfDay), {}, 0},
+                      {QLatin1String(HomeLogic::kCheckin), {}, 1},
+                      {QLatin1String(HomeLogic::kTasks), {}, 0},
+                      {QLatin1String(HomeLogic::kSchedule), {}, 1},
+                      {QLatin1String(HomeLogic::kChecklist), {}, 1},
+                      {QLatin1String(HomeLogic::kSection), d.customSections[0].id, 0}};
+        });
+        settle();
+        shootPage(Page::Home, QStringLiteral("23_home_two_columns.png"), 1400);
+        shootPage(Page::Tasks, QStringLiteral("24_tasks_wide.png"), 1400);
+        m_window->openHomeEditor();
+        settle();
+        shootCurrent(QStringLiteral("25_home_editor_columns.png"), 1400);
+    }
+
     void sections()
     {
         openWindow(true);
@@ -384,7 +404,7 @@ private slots:
     void filesExist()
     {
         const QStringList files = QDir(m_out).entryList({QStringLiteral("*.png")});
-        QVERIFY2(files.size() >= 22, qPrintable(files.join(QLatin1Char(' '))));
+        QVERIFY2(files.size() >= 25, qPrintable(files.join(QLatin1Char(' '))));
     }
 };
 
