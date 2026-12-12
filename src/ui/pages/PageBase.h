@@ -18,6 +18,8 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <utility>
+
 namespace compass {
 
 class PageBase : public QWidget
@@ -34,6 +36,17 @@ protected:
     virtual void rebuild() = 0;
     AppData *app() const { return m_app; }
     void markDirty() { m_dirty = true; }   // rebuild on next show
+
+    // Change data without rebuilding this page. For in-place editing:
+    // you type in a field, the text is saved, and the field is not recreated and keeps focus.
+    // Other pages watching this data update as usual.
+    template <typename Fn>
+    void modifyHere(AppData::Parts parts, Fn &&fn)
+    {
+        m_ownChange = true;
+        m_app->modify(parts, std::forward<Fn>(fn));
+        m_ownChange = false;
+    }
     void showEvent(QShowEvent *event) override;
 
 private:
@@ -41,6 +54,7 @@ private:
     AppData::Parts m_watched;
     QTimer m_timer;
     bool m_dirty = true;   // a new page has never been built
+    bool m_ownChange = false;
 };
 
 } // namespace compass

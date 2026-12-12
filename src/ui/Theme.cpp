@@ -166,7 +166,34 @@ QLabel#PopupTitle { color: %9; }
 )")
               .arg(p.blue.name(), p.text.name(), p.muted2.name(), p.bg.name(), p.accentDark.name(), p.muted.name(),
                    p.separator.name(), p.activeBg.name(), p.accent.name(), p.hoverBorder.name(),
-                   p.panelBorder.name(), p.panel.name(), p.cellBorder.name());
+                   p.panelBorder.name(), p.panel.name(), p.cellBorder.name())
+        // Journal, projects, reviews.
+        + QStringLiteral(R"(
+QToolButton#LinkButton[armed="true"] { color: #D97A5A; }
+QPushButton#FileButton { background: %1; border: 2px dashed %2; border-radius: 8px; padding: 9px 12px;
+                         color: %3; text-align: left; font-family: "IBM Plex Mono"; font-size: 12px; }
+QPushButton#FileButton:hover { border-color: %4; color: %4; }
+QPushButton#FileButton[chosen="true"] { border-style: solid; color: %5; }
+QFrame#ReviewCard { background: %1; border: 1px solid %6; border-radius: 8px; }
+QLabel#Cover { background: %7; border: 1px solid %6; border-radius: 4px; }
+QLabel#ReviewTitle { color: %5; font-size: 14px; font-weight: 600; }
+QLabel#ScoreText { color: %4; font-family: "IBM Plex Mono"; font-size: 14px; font-weight: 700; }
+QLabel#TypeTag { color: %8; background: %7; border-radius: 4px; padding: 1px 6px;
+                 font-family: "IBM Plex Mono"; font-size: 10px; }
+QLabel#ProjectName { color: %5; font-size: 14px; font-weight: 600; }
+QFrame#JournalPaper { background: %1; border: 1px solid %6; border-left: 3px solid %9; border-radius: 8px; }
+QLineEdit#JournalTitle { background: transparent; border: none; border-bottom: 1px dashed %6; border-radius: 0;
+                         padding: 4px 0; color: %5; font-size: 15px; font-weight: 600; }
+QLineEdit#JournalTitle:focus { border-bottom-color: %4; }
+QPlainTextEdit#JournalText { background: transparent; border: none; padding: 2px 0; color: %5; font-size: 13px; }
+QToolButton#JournalNav { background: %1; border: 2px solid %6; border-radius: 6px; color: %3; padding: 5px 12px;
+                         font-family: "IBM Plex Mono"; font-size: 11px; }
+QToolButton#JournalNav:hover { border-color: %4; color: %4; }
+QToolButton#JournalNav:disabled { color: %10; border-color: %11; }
+)")
+              .arg(p.bg.name(), p.hoverBorder.name(), p.muted.name(), p.accent.name(), p.text.name(),
+                   p.panelBorder.name(), p.panel.name(), p.blue.name(), p.accentDark.name(), p.muted2.name(),
+                   p.separator.name());
 }
 
 } // namespace

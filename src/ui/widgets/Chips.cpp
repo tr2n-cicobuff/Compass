@@ -39,7 +39,7 @@ ChipButton::ChipButton(const QString &id, const QString &label, const QColor &co
 QSize ChipButton::sizeHint() const
 {
     const QFontMetrics fm(chipFont(true));   // measured in bold so a chip doesn't change width when selected
-    return {fm.horizontalAdvance(text()) + 28, fm.height() + 18};
+    return {fm.horizontalAdvance(text()) + m_padding, fm.height() + 18};
 }
 
 void ChipButton::paintEvent(QPaintEvent *)
@@ -77,6 +77,8 @@ ChipRow::ChipRow(QWidget *parent)
 void ChipRow::addChip(const QString &id, const QString &label, const QColor &color)
 {
     auto *chip = new ChipButton(id, label, color, this);
+    if (m_compact)
+        chip->setPadding(16);
     connect(chip, &QAbstractButton::clicked, this, [this, id] {
         setSelected(id);
         emit selectionChanged(id);

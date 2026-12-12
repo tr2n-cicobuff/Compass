@@ -21,6 +21,7 @@ class ChipButton : public QAbstractButton
 public:
     ChipButton(const QString &id, const QString &label, const QColor &color, QWidget *parent = nullptr);
     QString id() const { return m_id; }
+    void setPadding(int horizontal) { m_padding = horizontal; updateGeometry(); }
     QSize sizeHint() const override;
 
 protected:
@@ -29,6 +30,7 @@ protected:
 private:
     QString m_id;
     QColor m_color;   // invalid means accent colour
+    int m_padding = 28;   // total padding left and right of the text
 };
 
 class ChipRow : public QWidget
@@ -39,6 +41,8 @@ public:
     explicit ChipRow(QWidget *parent = nullptr);
 
     void addChip(const QString &id, const QString &label, const QColor &color = QColor());
+    // Narrow chips (scores 1–10): less padding so the row fits on one line.
+    void setCompact(bool compact) { m_compact = compact; }
     QString selected() const { return m_selected; }
     void setSelected(const QString &id);   // an empty id clears the selection
     ChipButton *chip(const QString &id) const;
@@ -59,6 +63,7 @@ private:
 
     QList<ChipButton *> m_chips;
     QString m_selected;
+    bool m_compact = false;
 };
 
 class EnergyDots : public QWidget

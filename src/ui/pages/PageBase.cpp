@@ -16,7 +16,7 @@ PageBase::PageBase(AppData *app, AppData::Parts watched, QWidget *parent)
         rebuild();
     });
     connect(m_app, &AppData::changed, this, [this](AppData::Parts parts) {
-        if (parts & m_watched)
+        if ((parts & m_watched) && !m_ownChange)
             refresh();
     });
 }

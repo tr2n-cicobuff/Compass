@@ -8,6 +8,8 @@
 
 #include <QAbstractButton>
 #include <QFrame>
+#include <QTimer>
+#include <QToolButton>
 #include <QPointer>
 #include <QLabel>
 
@@ -102,6 +104,28 @@ signals:
 
 protected:
     void mouseReleaseEvent(QMouseEvent *event) override;
+};
+
+// A two-click "delete" button: the first click shows "sure?" (in red) for 3 seconds,
+// the second confirms. No modal dialog: no reaching for another button,
+// and an accidental click deletes nothing.
+class ConfirmButton : public QToolButton
+{
+    Q_OBJECT
+
+public:
+    explicit ConfirmButton(const QString &text = QStringLiteral("delete"), QWidget *parent = nullptr);
+    bool isArmed() const { return m_armed; }
+
+signals:
+    void confirmed();
+
+private:
+    void setArmed(bool armed);
+
+    QString m_text;
+    QTimer *m_timer;
+    bool m_armed = false;
 };
 
 // Remove all widgets from a layout. deleteLater is safe even if the signal

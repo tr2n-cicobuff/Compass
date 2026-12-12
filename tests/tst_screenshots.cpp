@@ -10,7 +10,10 @@
 // New sections are added here as they are built.
 
 #include "core/AppData.h"
+#include "core/ImageStore.h"
 #include "core/MoodStats.h"
+#include "core/NotesLogic.h"
+#include "core/ReviewLogic.h"
 #include "core/Storage.h"
 #include "core/TaskLogic.h"
 #include "ui/Header.h"
@@ -29,6 +32,7 @@
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QTemporaryDir>
+#include <QPainter>
 #include <QTest>
 
 #include <memory>
@@ -55,7 +59,7 @@ private:
     }
 
     // Demo data: a few tasks and two weeks of check-ins.
-    static void fillDemo(Data &d, bool withTodayCheckin)
+    static void fillDemo(Data &d, bool withTodayCheckin, const QString &imagesDir)
     {
         const QDateTime now = QDateTime::currentDateTime();
         const QDate today = now.date();
@@ -87,6 +91,59 @@ private:
             MoodStats::add(d, QStringLiteral("calm"), 4, QStringLiteral("6-8"), QStringLiteral("quiet morning"),
                            QDateTime(today, QTime(8, 30)));
         }
+
+        // Journal and projects.
+        NotesLogic::addEntry(d, QStringLiteral("First snow"), QStringLiteral("Woke up early, everything outside was white."),
+                             QDateTime(today.addDays(-6), QTime(7, 40)));
+        NotesLogic::addEntry(d, QString(), QStringLiteral("Long shift, but the evening walk helped."),
+                             QDateTime(today.addDays(-3), QTime(21, 5)));
+        NotesLogic::addEntry(d, QStringLiteral("Stage 4"),
+                             QStringLiteral("Journal, projects and reviews are done.\nNext: custom sections and the home editor."),
+                             QDateTime(today.addDays(-1), QTime(23, 10)));
+        const QString compass = NotesLogic::addProject(d, QStringLiteral("Compass"))->id;
+        NotesLogic::setProjectNote(d, compass, QStringLiteral("stage 4: journal, projects, reviews"));
+        const QString garden = NotesLogic::addProject(d, QStringLiteral("Balcony garden"))->id;
+        NotesLogic::setProjectNote(d, garden, QStringLiteral("buy seeds in March"));
+        NotesLogic::addProject(d, QStringLiteral("Polish A2"));
+
+        // Reviews with covers: simple images drawn right here.
+        auto cover = [&](QColor a, QColor b) {
+            QImage img(220, 310, QImage::Format_RGB32);
+            QPainter p(&img);
+            QLinearGradient g(0, 0, 0, 310);
+            g.setColorAt(0, a);
+            g.setColorAt(1, b);
+            p.fillRect(img.rect(), g);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 255, 255, 60));
+            p.drawEllipse(QPoint(110, 130), 60, 60);
+            p.end();
+            return ImageStore::save(img, imagesDir);
+        };
+        auto review = [&](ReviewLogic::Kind kind, const char *title, const char *genre, const char *type, int score,
+                          const char *liked, const char *disliked, const QString &image, int daysAgo) {
+            ReviewLogic::Draft r;
+            r.title = QLatin1String(title);
+            r.genre = QLatin1String(genre);
+            r.type = QLatin1String(type);
+            r.score = score;
+            r.liked = QLatin1String(liked);
+            r.disliked = QLatin1String(disliked);
+            r.image = image;
+            ReviewLogic::add(d, kind, r, now.addDays(-daysAgo));
+        };
+        using ReviewLogic::Kind;
+        review(Kind::Games, "Star Garden", "cozy farming", "", 9, "calm music, short days", "",
+               cover(QColor(0x3A, 0x7B, 0x5A), QColor(0x14, 0x2A, 0x20)), 9);
+        review(Kind::Games, "Iron Lantern", "metroidvania", "", 7, "the map", "too many backtracks",
+               cover(QColor(0x9A, 0x5A, 0x3A), QColor(0x2A, 0x14, 0x10)), 2);
+        ReviewLogic::addItem(d, ReviewLogic::List::CurrentGames, QStringLiteral("Night Ferry"), {}, now);
+        review(Kind::Media, "The Quiet Coast", "drama", "show", 8, "the soundtrack", "slow middle",
+               cover(QColor(0x3A, 0x5A, 0x9A), QColor(0x10, 0x18, 0x2A)), 5);
+        review(Kind::Media, "Paper Moons", "fantasy", "book", 10, "every page", "", QString(), 1);
+        ReviewLogic::addItem(d, ReviewLogic::List::CurrentMedia, QStringLiteral("Small Hours"), QStringLiteral("book"), now);
+        ReviewLogic::addItem(d, ReviewLogic::List::Wishlist, QStringLiteral("Harbor Lights"), QStringLiteral("movie"), now);
+        ReviewLogic::addItem(d, ReviewLogic::List::Wishlist, QStringLiteral("Glass Fox"), QStringLiteral("anime"), now);
     }
 
     void openWindow(bool withTodayCheckin)
@@ -97,7 +154,7 @@ private:
         m_storage = std::make_unique<Storage>(m_app.get(), m_tmp.path() + QStringLiteral("/data"));
         m_storage->setDelay(60 * 60 * 1000);   // screenshots don't need saving to disk
         Data d;
-        fillDemo(d, withTodayCheckin);
+        fillDemo(d, withTodayCheckin, m_storage->imagesDir());
         m_app->replaceAll(std::move(d));
         m_window = std::make_unique<MainWindow>(m_app.get(), m_storage.get());
         m_window->resize(480, 900);
@@ -167,6 +224,15 @@ private slots:
         shootPage(Page::Home, QStringLiteral("05_home_wide.png"), 1000);
     }
 
+    void sections()
+    {
+        openWindow(true);
+        shootPage(Page::Journal, QStringLiteral("09_journal.png"));
+        shootPage(Page::Projects, QStringLiteral("10_projects.png"));
+        shootPage(Page::Games, QStringLiteral("11_games.png"));
+        shootPage(Page::Media, QStringLiteral("12_media.png"));
+    }
+
     void checkup()
     {
         openWindow(false);
@@ -217,7 +283,7 @@ private slots:
     void filesExist()
     {
         const QStringList files = QDir(m_out).entryList({QStringLiteral("*.png")});
-        QVERIFY2(files.size() >= 8, qPrintable(files.join(QLatin1Char(' '))));
+        QVERIFY2(files.size() >= 12, qPrintable(files.join(QLatin1Char(' '))));
     }
 };
 

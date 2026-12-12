@@ -135,6 +135,42 @@ void Card::setBadge(int count)
     m_badge->setText(QString::number(count));
 }
 
+// ======================= ConfirmButton =======================
+
+ConfirmButton::ConfirmButton(const QString &text, QWidget *parent)
+    : QToolButton(parent)
+    , m_text(text)
+    , m_timer(new QTimer(this))
+{
+    setObjectName(QStringLiteral("LinkButton"));
+    setText(text);
+    setAccessibleName(text);
+    setCursor(Qt::PointingHandCursor);
+    m_timer->setSingleShot(true);
+    m_timer->setInterval(3000);
+    connect(m_timer, &QTimer::timeout, this, [this] { setArmed(false); });
+    connect(this, &QToolButton::clicked, this, [this] {
+        if (!m_armed) {
+            setArmed(true);
+            return;
+        }
+        setArmed(false);
+        emit confirmed();
+    });
+}
+
+void ConfirmButton::setArmed(bool armed)
+{
+    m_armed = armed;
+    setText(armed ? QStringLiteral("sure?") : m_text);
+    setProperty("armed", armed);
+    repolish(this);
+    if (armed)
+        m_timer->start();
+    else
+        m_timer->stop();
+}
+
 // ======================= helpers =======================
 
 QFont capsFont(int px, int weight, double spacing)

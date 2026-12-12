@@ -14,7 +14,10 @@
 #include "pages/CalendarPage.h"
 #include "pages/PageBase.h"
 #include "pages/HomePage.h"
+#include "pages/JournalPage.h"
 #include "pages/MoodPage.h"
+#include "pages/ProjectsPage.h"
+#include "pages/ReviewsPage.h"
 #include "pages/PlaceholderPage.h"
 #include "pages/TasksPage.h"
 
@@ -169,6 +172,10 @@ QWidget *MainWindow::page(Page p)
         case Page::Tasks:    slot = new TasksPage(m_app); break;
         case Page::Calendar: slot = new CalendarPage(m_app); break;
         case Page::Mood:     slot = new MoodPage(m_app); break;
+        case Page::Games:    slot = new ReviewsPage(ReviewLogic::Kind::Games, m_app, m_storage->imagesDir()); break;
+        case Page::Media:    slot = new ReviewsPage(ReviewLogic::Kind::Media, m_app, m_storage->imagesDir()); break;
+        case Page::Projects: slot = new ProjectsPage(m_app); break;
+        case Page::Journal:  slot = new JournalPage(m_app); break;
         default:             slot = new PlaceholderPage; break;   // sections from later stages
         }
         m_stack->addWidget(slot);
