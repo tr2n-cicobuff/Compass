@@ -10,7 +10,9 @@
 // New sections are added here as they are built.
 
 #include "core/AppData.h"
+#include "core/HomeLogic.h"
 #include "core/ImageStore.h"
+#include "core/SectionLogic.h"
 #include "core/MoodStats.h"
 #include "core/NotesLogic.h"
 #include "core/ReviewLogic.h"
@@ -144,6 +146,31 @@ private:
         ReviewLogic::addItem(d, ReviewLogic::List::CurrentMedia, QStringLiteral("Small Hours"), QStringLiteral("book"), now);
         ReviewLogic::addItem(d, ReviewLogic::List::Wishlist, QStringLiteral("Harbor Lights"), QStringLiteral("movie"), now);
         ReviewLogic::addItem(d, ReviewLogic::List::Wishlist, QStringLiteral("Glass Fox"), QStringLiteral("anime"), now);
+
+        // Schedule, checklist, custom sections.
+        const int wd = today.dayOfWeek();
+        HomeLogic::addScheduleItem(d, wd, QTime(9, 0), QStringLiteral("Polish lesson"));
+        HomeLogic::addScheduleItem(d, wd, QTime(18, 30), QStringLiteral("Gym"));
+        HomeLogic::addScheduleItem(d, wd, QTime(), QStringLiteral("Call grandma"));
+        HomeLogic::addScheduleItem(d, wd % 7 + 1, QTime(10, 0), QStringLiteral("Laundry"));
+        const QString vitamins = HomeLogic::addChecklistItem(d, QStringLiteral("Vitamins"))->id;
+        HomeLogic::addChecklistItem(d, QStringLiteral("Water 2 litres"));
+        HomeLogic::addChecklistItem(d, QStringLiteral("10 minutes of stretching"));
+        HomeLogic::toggleChecklistItem(d, vitamins, today);
+
+        const QString workouts = SectionLogic::createCalendar(d, QStringLiteral("Workouts"), QColor(0x6FA3D9))->id;
+        for (int back : {1, 2, 4, 6, 8, 9, 11, 13})
+            SectionLogic::toggleMark(d, workouts, today.addDays(-back));
+        CustomSection *books = SectionLogic::createList(
+            d, QStringLiteral("Books read"),
+            {Field{{}, QStringLiteral("title"), FieldType::Text}, Field{{}, QStringLiteral("pages"), FieldType::Number},
+             Field{{}, QStringLiteral("recommend"), FieldType::Check}});
+        const QString booksId = books->id;
+        const QString title = books->fields[0].id, pages = books->fields[1].id, rec = books->fields[2].id;
+        SectionLogic::addEntry(d, booksId, {{title, QStringLiteral("Paper Moons")}, {pages, 412}, {rec, true}},
+                               now.addDays(-12));
+        SectionLogic::addEntry(d, booksId, {{title, QStringLiteral("Small Hours")}, {pages, 236}, {rec, false}},
+                               now.addDays(-3));
     }
 
     void openWindow(bool withTodayCheckin)
@@ -181,6 +208,12 @@ private:
     void shootPage(Page page, const QString &name, int width = 480)
     {
         open(page);
+        shootCurrent(name, width);
+    }
+
+    // Capture what is open now (including screens without a menu button).
+    void shootCurrent(const QString &name, int width = 480)
+    {
         m_window->resize(width, 3000);
         settle();
         // The bottom of the content is the lower edge of the page's last visible card.
@@ -222,6 +255,32 @@ private slots:
         shootPage(Page::Tasks, QStringLiteral("03_tasks.png"));
         shootPage(Page::Mood, QStringLiteral("04_mood.png"));
         shootPage(Page::Home, QStringLiteral("05_home_wide.png"), 1000);
+    }
+
+    void customHome()
+    {
+        openWindow(true);
+        // A home page built in the editor: schedule, checklist, tasks, a calendar section.
+        m_app->modify(AppData::Home, [](Data &d) {
+            d.home = {{QLatin1String(HomeLogic::kSchedule), {}},
+                      {QLatin1String(HomeLogic::kChecklist), {}},
+                      {QLatin1String(HomeLogic::kSection), d.customSections[0].id},
+                      {QLatin1String(HomeLogic::kTasks), {}}};
+        });
+        shootPage(Page::Home, QStringLiteral("13_home_custom.png"));
+        m_window->openHomeEditor();
+        settle();
+        shootCurrent(QStringLiteral("14_home_editor.png"));
+        shootPage(Page::Settings, QStringLiteral("15_settings.png"));
+        m_window->openSectionBuilder(m_app->data().customSections[1].id);
+        settle();
+        shootCurrent(QStringLiteral("16_section_builder.png"));
+        m_window->openSection(m_app->data().customSections[1].id);
+        settle();
+        shootCurrent(QStringLiteral("17_section_list.png"));
+        m_window->openSection(m_app->data().customSections[0].id);
+        settle();
+        shootCurrent(QStringLiteral("18_section_calendar.png"));
     }
 
     void sections()
@@ -283,7 +342,7 @@ private slots:
     void filesExist()
     {
         const QStringList files = QDir(m_out).entryList({QStringLiteral("*.png")});
-        QVERIFY2(files.size() >= 12, qPrintable(files.join(QLatin1Char(' '))));
+        QVERIFY2(files.size() >= 18, qPrintable(files.join(QLatin1Char(' '))));
     }
 };
 

@@ -15,6 +15,7 @@ namespace compass {
 namespace {
 
 constexpr int kNav = 30;                       // size of the ‹ › buttons
+constexpr int kCompactCellMax = 30;            // the small calendar doesn't stretch across the card
 constexpr const char *kWeekdays[7] = {"MO", "TU", "WE", "TH", "FR", "SA", "SU"};
 
 } // namespace
@@ -101,7 +102,12 @@ MonthGrid::Metrics MonthGrid::metrics(int width) const
     m.top = kNav + (m_compact ? 8 : 14);
     m.gridTop = m.top + (m_compact ? 14 : 17);
     m.cell = qMax(16, (width - 6 * m.gap) / 7);
+    if (m_compact)
+        m.cell = qMin(m.cell, kCompactCellMax);
     m.rows = (leadingBlanks() + m_month.daysInMonth() + 6) / 7;
+    // The big calendar spans the full width; the small one is exactly its cells wide and centred.
+    m.span = m_compact ? 7 * m.cell + 6 * m.gap : width;
+    m.left = (width - m.span) / 2;
     return m;
 }
 
@@ -134,9 +140,9 @@ QRect MonthGrid::dayRect(const QDate &date) const
 
 int MonthGrid::columnX(int col, const Metrics &m) const
 {
-    // Cells fill the full width: the remainder of the division is spread across columns.
-    const int extra = width() - (7 * m.cell + 6 * m.gap);
-    return col * (m.cell + m.gap) + extra * col / 6;
+    // Cells fill the grid width: the remainder of the division is spread across columns.
+    const int extra = m.span - (7 * m.cell + 6 * m.gap);
+    return m.left + col * (m.cell + m.gap) + extra * col / 6;
 }
 
 QDate MonthGrid::dayAt(const QPoint &pos) const
@@ -153,9 +159,11 @@ QDate MonthGrid::dayAt(const QPoint &pos) const
 void MonthGrid::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    m_prev->move(0, 0);
-    m_next->move(width() - kNav, 0);
-    m_label->setGeometry(kNav, 0, width() - 2 * kNav, kNav);
+    // Arrows sit at the grid edges (the small calendar's grid is narrower than the card).
+    const Metrics m = metrics(width());
+    m_prev->move(m.left, 0);
+    m_next->move(m.left + m.span - kNav, 0);
+    m_label->setGeometry(m.left + kNav, 0, m.span - 2 * kNav, kNav);
     // Safety net: if the layout didn't ask heightForWidth, keep the required height ourselves.
     const int h = heightForWidth(width());
     if (minimumHeight() != h)

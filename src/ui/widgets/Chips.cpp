@@ -60,7 +60,7 @@ void ChipButton::paintEvent(QPaintEvent *)
     p.drawRoundedRect(box, 6, 6);
 
     p.setFont(chipFont(isChecked()));
-    p.setPen(isChecked() ? pal.ink : QColor(0x9A, 0xAA, 0x88));
+    p.setPen(isChecked() ? pal.ink : (m_swatch ? active : QColor(0x9A, 0xAA, 0x88)));
     p.drawText(rect(), Qt::AlignCenter, text());
 }
 
@@ -79,6 +79,7 @@ void ChipRow::addChip(const QString &id, const QString &label, const QColor &col
     auto *chip = new ChipButton(id, label, color, this);
     if (m_compact)
         chip->setPadding(16);
+    chip->setSwatch(m_swatches);
     connect(chip, &QAbstractButton::clicked, this, [this, id] {
         setSelected(id);
         emit selectionChanged(id);

@@ -190,6 +190,12 @@ QToolButton#JournalNav { background: %1; border: 2px solid %6; border-radius: 6p
                          font-family: "IBM Plex Mono"; font-size: 11px; }
 QToolButton#JournalNav:hover { border-color: %4; color: %4; }
 QToolButton#JournalNav:disabled { color: %10; border-color: %11; }
+QToolButton#TaskAction:disabled { color: %11; }
+QLabel#ScheduleTime { color: %4; font-family: "IBM Plex Mono"; font-size: 12px; }
+QCheckBox#FieldCheck { color: %5; spacing: 10px; font-size: 13px; }
+QCheckBox#FieldCheck::indicator { width: 16px; height: 16px; border: 2px solid %2; border-radius: 4px; background: %1; }
+QCheckBox#FieldCheck::indicator:hover { border-color: %4; }
+QCheckBox#FieldCheck::indicator:checked { background: %4; border-color: %4; }
 )")
               .arg(p.bg.name(), p.hoverBorder.name(), p.muted.name(), p.accent.name(), p.text.name(),
                    p.panelBorder.name(), p.panel.name(), p.blue.name(), p.accentDark.name(), p.muted2.name(),

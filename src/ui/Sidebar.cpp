@@ -89,15 +89,32 @@ NavButton::NavButton(Page page, QWidget *parent)
     , m_icon(textIcon(pageInfo(page).icon))
     , m_label(QString::fromUtf8(pageInfo(page).title))
 {
+    setObjectName(QStringLiteral("nav_") + QLatin1String(pageInfo(page).key));  // and our GUI tests by this one
+    measure();
+}
+
+NavButton::NavButton(const QString &sectionId, const QString &icon, const QString &name, QWidget *parent)
+    : QAbstractButton(parent)
+    , m_page(Page::Count)
+    , m_sectionId(sectionId)
+    , m_icon(icon + QChar(0xFE0E))
+    , m_label(name)
+{
+    setObjectName(QStringLiteral("nav_section_") + sectionId);
+    measure();
+}
+
+void NavButton::measure()
+{
     setCheckable(true);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::TabFocus);
     setAccessibleName(m_label);   // screen readers and external tests find the button by this name
-    setObjectName(QStringLiteral("nav_") + QLatin1String(pageInfo(page).key));  // and our GUI tests by this one
-
     const QFontMetrics label(labelFont());
     const QFontMetrics icon(iconFont());
     m_labelW = label.horizontalAdvance(m_label.toUpper());
+    if (!m_sectionId.isEmpty())
+        m_labelW = qMin(m_labelW, 150);   // a long custom section name gets "…"
     m_labelH = label.height();
     m_iconW = icon.horizontalAdvance(m_icon);
 }
@@ -142,15 +159,23 @@ void NavButton::paintEvent(QPaintEvent *)
         p.setFont(iconFont());
         p.drawText(QRect(0, 12, width(), kIconPx), Qt::AlignCenter, m_icon);
         p.setFont(labelFont());
+        // A long custom section name doesn't fit the narrow column, so it is elided with "…".
+        // Built-in labels (MOVIES/BOOKS) are chosen to fit and are not elided.
+        const QString label = m_sectionId.isEmpty()
+                                  ? m_label
+                                  : p.fontMetrics().elidedText(m_label.toUpper(), Qt::ElideRight, width() - 4);
         p.drawText(QRect(0, 12 + kIconPx + 4, width(), height() - 12 - kIconPx - 4), Qt::AlignHCenter | Qt::AlignTop,
-                   m_label);
+                   label);
     } else {
         // Icon on the left, label to its right.
         p.setFont(iconFont());
         p.drawText(QRect(10, 0, m_iconW, height()), Qt::AlignCenter, m_icon);
         p.setFont(labelFont());
+        const QString label = m_sectionId.isEmpty() ? m_label
+                                                    : p.fontMetrics().elidedText(m_label.toUpper(), Qt::ElideRight,
+                                                                                 width() - m_iconW - 16);
         p.drawText(QRect(10 + m_iconW + 6, 0, width() - m_iconW - 16, height()), Qt::AlignVCenter | Qt::AlignLeft,
-                   m_label);
+                   label);
     }
 }
 
@@ -188,7 +213,7 @@ Sidebar::Sidebar(QWidget *parent)
 void Sidebar::setMode(Mode mode)
 {
     m_mode = mode;
-    for (NavButton *b : m_buttons)
+    for (NavButton *b : ordered())
         b->setVerticalLook(mode == Mode::Vertical);
 
     if (mode == Mode::Vertical) {
@@ -208,12 +233,62 @@ void Sidebar::setCurrent(Page page)
 {
     for (NavButton *b : m_buttons)
         b->setChecked(b->page() == page);
+    for (NavButton *b : std::as_const(m_sectionButtons))
+        b->setChecked(false);
+}
+
+void Sidebar::setCurrentSection(const QString &sectionId)
+{
+    for (NavButton *b : m_buttons)
+        b->setChecked(false);
+    for (NavButton *b : std::as_const(m_sectionButtons))
+        b->setChecked(b->sectionId() == sectionId);
 }
 
 void Sidebar::setHidden(Page page, bool hidden)
 {
     m_buttons[static_cast<int>(page)]->setVisible(!hidden);
-    setFixedHeight(doLayout(width(), true));
+    relayout();
+}
+
+void Sidebar::setSections(const QList<SectionButton> &sections)
+{
+    QString checked;
+    for (NavButton *b : std::as_const(m_sectionButtons)) {
+        if (b->isChecked())
+            checked = b->sectionId();
+        b->hide();
+        b->deleteLater();   // the button may have caused this change itself, so delete it after the signal
+    }
+    m_sectionButtons.clear();
+    for (const SectionButton &sec : sections) {
+        auto *button = new NavButton(sec.id, sec.icon, sec.name, this);
+        button->setVerticalLook(m_mode == Mode::Vertical);
+        button->setChecked(sec.id == checked);
+        const QString id = sec.id;
+        connect(button, &QAbstractButton::clicked, this, [this, id] { emit sectionRequested(id); });
+        button->show();
+        m_sectionButtons.append(button);
+    }
+    relayout();
+}
+
+QList<NavButton *> Sidebar::ordered() const
+{
+    QList<NavButton *> out;
+    out.reserve(kPageCount + m_sectionButtons.size());
+    for (NavButton *b : m_buttons) {
+        if (b->page() == Page::Settings)
+            out.append(m_sectionButtons);
+        out.append(b);
+    }
+    return out;
+}
+
+void Sidebar::relayout()
+{
+    setFixedHeight(doLayout(m_mode == Mode::Vertical ? width() : qMax(width(), 200), true));
+    updateGeometry();
 }
 
 QSize Sidebar::sizeHint() const
@@ -238,7 +313,7 @@ int Sidebar::doLayout(int width, bool apply) const
         const int x = inset + 22;
         const int w = width - 2 * x;
         int y = inset + 16;
-        for (NavButton *b : m_buttons) {
+        for (NavButton *b : ordered()) {
             if (b->isHidden())
                 continue;
             const int h = b->sizeHint().height();
@@ -273,7 +348,7 @@ int Sidebar::doLayout(int width, bool apply) const
         rowHeight = 0;
     };
 
-    for (NavButton *b : m_buttons) {
+    for (NavButton *b : ordered()) {
         if (b->isHidden())
             continue;
         const QSize s = b->sizeHint();

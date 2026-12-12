@@ -18,6 +18,7 @@
 #include "core/Phrases.h"
 
 #include <QDate>
+#include <QHash>
 #include <QTimer>
 #include <QWidget>
 
@@ -44,9 +45,14 @@ public:
     MainWindow(AppData *app, Storage *storage, QWidget *parent = nullptr);
 
     void switchTo(Page page);
+    void openSection(const QString &sectionId);      // custom section
+    void openHomeEditor();                           // «customize home»
+    void openSectionBuilder(const QString &sectionId); // the builder (empty means a new section)
+    void openCalendarOn(const QDate &date);          // the calendar opened on this day
     // Morning check-up over the window if there are no check-ins today. Returns true if shown.
     bool showCheckupIfNeeded();
     Page currentPage() const { return m_current; }
+    QWidget *currentWidget() const;   // what is open now (including screens without a menu button)
 
 public slots:
     void showSaveError(const QString &error);
@@ -65,6 +71,8 @@ private:
     void updateContentWidth();       // content column width: up to 480 px
     void onTick();
     void restoreWindowState();
+    void showScreen(QWidget *w, const QString &title);   // show a page in the stack
+    void syncSections();                           // custom section buttons and pages
 
     AppData *m_app;
     Storage *m_storage;
@@ -82,6 +90,10 @@ private:
     QStackedWidget *m_stack = nullptr;
 
     std::array<QWidget *, kPageCount> m_pages{};  // nullptr — page not created yet
+    QHash<QString, QWidget *> m_sectionPages;      // section id → page (created when opened)
+    QWidget *m_homeEditor = nullptr;
+    class SectionBuilderPage *m_builder = nullptr;
+    QString m_currentSection;                      // the open custom section (empty for another screen)
     Page m_current = Page::Home;
     bool m_wide = false;
     bool m_layoutReady = false;

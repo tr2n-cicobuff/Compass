@@ -11,7 +11,12 @@
 #include "core/MoodStats.h"
 #include "core/TaskLogic.h"
 #include "dialogs/CheckupDialog.h"
+#include "core/SectionLogic.h"
 #include "pages/CalendarPage.h"
+#include "pages/CustomSectionPage.h"
+#include "pages/HomeEditorPage.h"
+#include "pages/SectionBuilderPage.h"
+#include "pages/SettingsPage.h"
 #include "pages/PageBase.h"
 #include "pages/HomePage.h"
 #include "pages/JournalPage.h"
@@ -147,6 +152,13 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
     root->addWidget(m_scroll);
 
     connect(m_sidebar, &Sidebar::pageRequested, this, &MainWindow::switchTo);
+    connect(m_sidebar, &Sidebar::sectionRequested, this, &MainWindow::openSection);
+    // Custom sections added, renamed or deleted: update the menu and pages.
+    connect(m_app, &AppData::changed, this, [this](AppData::Parts parts) {
+        if (parts & AppData::Sections)
+            syncSections();
+    });
+    syncSections();
     connect(m_storage, &Storage::saveFailed, this, &MainWindow::showSaveError);
 
     // Every 15 seconds: refresh the header (the bell depends on time), remove done
@@ -165,10 +177,19 @@ MainWindow::MainWindow(AppData *app, Storage *storage, QWidget *parent)
 
 QWidget *MainWindow::page(Page p)
 {
+    if (static_cast<int>(p) < 0 || p >= Page::Count)   // custom section buttons are Page::Count and must not get here
+        p = Page::Home;
     QWidget *&slot = m_pages[static_cast<int>(p)];  // reference to the array slot
     if (!slot) {
         switch (p) {
-        case Page::Home:     slot = new HomePage(m_app); break;
+        case Page::Home: {
+            auto *home = new HomePage(m_app);
+            connect(home, &HomePage::editRequested, this, &MainWindow::openHomeEditor);
+            connect(home, &HomePage::sectionRequested, this, &MainWindow::openSection);
+            connect(home, &HomePage::calendarRequested, this, &MainWindow::openCalendarOn);
+            slot = home;
+            break;
+        }
         case Page::Tasks:    slot = new TasksPage(m_app); break;
         case Page::Calendar: slot = new CalendarPage(m_app); break;
         case Page::Mood:     slot = new MoodPage(m_app); break;
@@ -176,9 +197,15 @@ QWidget *MainWindow::page(Page p)
         case Page::Media:    slot = new ReviewsPage(ReviewLogic::Kind::Media, m_app, m_storage->imagesDir()); break;
         case Page::Projects: slot = new ProjectsPage(m_app); break;
         case Page::Journal:  slot = new JournalPage(m_app); break;
+        case Page::Settings: {
+            auto *settings = new SettingsPage(m_app);
+            connect(settings, &SettingsPage::newSectionRequested, this, [this] { openSectionBuilder(QString()); });
+            connect(settings, &SettingsPage::editSectionRequested, this, &MainWindow::openSectionBuilder);
+            slot = settings;
+            break;
+        }
         default:             slot = new PlaceholderPage; break;   // sections from later stages
         }
-        m_stack->addWidget(slot);
     }
     return slot;
 }
@@ -211,8 +238,8 @@ void MainWindow::onTick()
     if (today != m_today) {
         // New day: "today" in the calendar, tasks snoozed until today, etc. — recompute everything.
         m_today = today;
-        for (QWidget *w : m_pages) {
-            if (auto *pageBase = qobject_cast<PageBase *>(w))
+        for (int i = 0; i < m_stack->count(); ++i) {
+            if (auto *pageBase = qobject_cast<PageBase *>(m_stack->widget(i)))
                 pageBase->refresh();
         }
     }
@@ -220,21 +247,107 @@ void MainWindow::onTick()
 
 void MainWindow::switchTo(Page p)
 {
-    QWidget *w = page(p);
+    m_current = p;
+    m_currentSection.clear();
+    showScreen(page(p), QString::fromUtf8(pageInfo(p).title));
+    m_sidebar->setCurrent(p);
+}
 
+void MainWindow::showScreen(QWidget *w, const QString &title)
+{
+    if (m_stack->indexOf(w) < 0)
+        m_stack->addWidget(w);
     // By default QStackedWidget is as tall as its tallest page. So that a short
     // page does not leave empty space at the bottom of the scroll area, hidden pages
     // get an Ignored size policy and the visible one takes as much as it needs.
-    for (QWidget *other : m_pages) {
-        if (other)
-            other->setSizePolicy(QSizePolicy::Preferred, other == w ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+    for (int i = 0; i < m_stack->count(); ++i) {
+        QWidget *other = m_stack->widget(i);
+        other->setSizePolicy(QSizePolicy::Preferred, other == w ? QSizePolicy::Preferred : QSizePolicy::Ignored);
     }
     m_stack->setCurrentWidget(w);
-
-    m_current = p;
-    m_sidebar->setCurrent(p);
-    m_title->setText(QString::fromUtf8(pageInfo(p).title));
+    m_title->setText(title);
     m_scroll->verticalScrollBar()->setValue(0);
+}
+
+QWidget *MainWindow::currentWidget() const
+{
+    return m_stack->currentWidget();
+}
+
+void MainWindow::openSection(const QString &sectionId)
+{
+    const CustomSection *s = SectionLogic::find(m_app->data(), sectionId);
+    if (!s)
+        return;
+    QWidget *&slot = m_sectionPages[sectionId];
+    if (!slot)
+        slot = new CustomSectionPage(m_app, sectionId);
+    m_currentSection = sectionId;
+    showScreen(slot, s->name);
+    m_sidebar->setCurrentSection(sectionId);
+}
+
+void MainWindow::openHomeEditor()
+{
+    if (!m_homeEditor) {
+        auto *editor = new HomeEditorPage(m_app);
+        connect(editor, &HomeEditorPage::done, this, [this] { switchTo(Page::Home); });
+        m_homeEditor = editor;
+    }
+    m_currentSection.clear();
+    showScreen(m_homeEditor, QStringLiteral("customize home"));
+    m_sidebar->setCurrent(Page::Home);   // home stays highlighted in the menu
+}
+
+void MainWindow::openSectionBuilder(const QString &sectionId)
+{
+    if (!m_builder) {
+        m_builder = new SectionBuilderPage(m_app);
+        connect(m_builder, &SectionBuilderPage::finished, this, [this] { switchTo(Page::Settings); });
+    }
+    m_builder->open(sectionId);
+    m_currentSection.clear();
+    showScreen(m_builder, m_builder->title());
+    m_sidebar->setCurrent(Page::Settings);
+}
+
+void MainWindow::openCalendarOn(const QDate &date)
+{
+    switchTo(Page::Calendar);   // on show the calendar jumps to today…
+    if (auto *calendar = qobject_cast<CalendarPage *>(m_pages[static_cast<int>(Page::Calendar)]))
+        calendar->selectDate(date);   // …and then to the requested day
+}
+
+void MainWindow::syncSections()
+{
+    const Data &d = m_app->data();
+    QList<Sidebar::SectionButton> buttons;
+    buttons.reserve(d.customSections.size());
+    for (const CustomSection &s : d.customSections)
+        buttons.append({s.id, s.icon, s.name});
+    m_sidebar->setSections(buttons);
+
+    // Pages of deleted sections are no longer needed.
+    for (auto it = m_sectionPages.begin(); it != m_sectionPages.end();) {
+        if (SectionLogic::find(d, it.key())) {
+            ++it;
+            continue;
+        }
+        QWidget *gone = it.value();
+        const bool wasOpen = it.key() == m_currentSection;
+        it = m_sectionPages.erase(it);
+        if (gone) {
+            m_stack->removeWidget(gone);
+            gone->deleteLater();
+        }
+        if (wasOpen)
+            switchTo(Page::Home);
+    }
+    // The open section may have been renamed: update the title and highlight.
+    if (const CustomSection *s = m_currentSection.isEmpty() ? nullptr : SectionLogic::find(d, m_currentSection)) {
+        m_title->setText(s->name);
+        m_sidebar->setCurrentSection(s->id);
+    }
 }
 
 void MainWindow::showSaveError(const QString &error)

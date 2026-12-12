@@ -61,6 +61,8 @@ private:
         int cell;    // cell side
         int gap;
         int rows;
+        int left;    // where the grid starts (centred for the small one)
+        int span;    // grid width
     };
     Metrics metrics(int width) const;
     int columnX(int col, const Metrics &m) const;

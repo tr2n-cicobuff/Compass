@@ -157,8 +157,34 @@ struct HomeWidget
     QString type;
     QString param;
 
+    bool operator==(const HomeWidget &o) const { return type == o.type && param == o.param; }
+
     QJsonObject toJson() const;
     static HomeWidget fromJson(const QJsonObject &o);
+};
+
+// A home schedule item: repeats every week on this day.
+struct ScheduleItem
+{
+    QString id;
+    int weekday = 1;     // 1 = Monday … 7 = Sunday (as QDate::dayOfWeek)
+    QTime time;          // empty means no time
+    QString title;
+
+    QJsonObject toJson() const;
+    static ScheduleItem fromJson(const QJsonObject &o);
+};
+
+// A daily checklist item. doneOn is the day it was checked. It is checked only
+// if doneOn == today, so the next day the list "resets" by itself.
+struct ChecklistItem
+{
+    QString id;
+    QString title;
+    QDate doneOn;
+
+    QJsonObject toJson() const;
+    static ChecklistItem fromJson(const QJsonObject &o);
 };
 
 struct Settings
@@ -193,11 +219,19 @@ struct Data
     QList<ListItem> currentMedia;
     QList<ListItem> mediaWishlist;
     QList<CustomSection> customSections;
-    QList<HomeWidget> home;
+    QList<HomeWidget> home = defaultHome();   // an empty list means the person removed everything from home
+    QList<ScheduleItem> schedule;
+    QList<ChecklistItem> checklist;
     Settings settings;
 
     QJsonObject toJson() const;
     static Data fromJson(const QJsonObject &o);
+
+    // Default home page: task of the day, check-in, tasks.
+    static QList<HomeWidget> defaultHome()
+    {
+        return {{QStringLiteral("taskOfDay"), {}}, {QStringLiteral("checkin"), {}}, {QStringLiteral("tasks"), {}}};
+    }
 };
 
 } // namespace compass

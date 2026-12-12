@@ -345,6 +345,41 @@ HomeWidget HomeWidget::fromJson(const QJsonObject &o)
     return {o.value(QLatin1String("type")).toString(), o.value(QLatin1String("param")).toString()};
 }
 
+// ---------------- ScheduleItem / ChecklistItem ----------------
+
+QJsonObject ScheduleItem::toJson() const
+{
+    QJsonObject o{{QStringLiteral("id"), id}, {QStringLiteral("weekday"), weekday}, {QStringLiteral("title"), title}};
+    writeTime(o, "time", time);
+    return o;
+}
+
+ScheduleItem ScheduleItem::fromJson(const QJsonObject &o)
+{
+    ScheduleItem s;
+    s.id = idOrNew(o);
+    s.weekday = qBound(1, o.value(QLatin1String("weekday")).toInt(1), 7);
+    s.time = readTime(o.value(QLatin1String("time")));
+    s.title = o.value(QLatin1String("title")).toString();
+    return s;
+}
+
+QJsonObject ChecklistItem::toJson() const
+{
+    QJsonObject o{{QStringLiteral("id"), id}, {QStringLiteral("title"), title}};
+    writeDate(o, "doneOn", doneOn);
+    return o;
+}
+
+ChecklistItem ChecklistItem::fromJson(const QJsonObject &o)
+{
+    ChecklistItem c;
+    c.id = idOrNew(o);
+    c.title = o.value(QLatin1String("title")).toString();
+    c.doneOn = readDate(o.value(QLatin1String("doneOn")));
+    return c;
+}
+
 // ---------------- Settings ----------------
 
 QJsonObject Settings::toJson() const
@@ -407,6 +442,8 @@ QJsonObject Data::toJson() const
     o.insert(QStringLiteral("mediaWishlist"), toArray(mediaWishlist));
     o.insert(QStringLiteral("customSections"), toArray(customSections));
     o.insert(QStringLiteral("home"), toArray(home));
+    o.insert(QStringLiteral("schedule"), toArray(schedule));
+    o.insert(QStringLiteral("checklist"), toArray(checklist));
     o.insert(QStringLiteral("settings"), settings.toJson());
     return o;
 }
@@ -425,7 +462,12 @@ Data Data::fromJson(const QJsonObject &o)
     d.currentMedia = fromArray<ListItem>(o.value(QLatin1String("currentMedia")));
     d.mediaWishlist = fromArray<ListItem>(o.value(QLatin1String("mediaWishlist")));
     d.customSections = fromArray<CustomSection>(o.value(QLatin1String("customSections")));
-    d.home = fromArray<HomeWidget>(o.value(QLatin1String("home")));
+    // No "home" field (an old file or an HTML-version backup): the default home page.
+    // Present but empty: the person removed everything, so keep it that way.
+    if (o.contains(QLatin1String("home")))
+        d.home = fromArray<HomeWidget>(o.value(QLatin1String("home")));
+    d.schedule = fromArray<ScheduleItem>(o.value(QLatin1String("schedule")));
+    d.checklist = fromArray<ChecklistItem>(o.value(QLatin1String("checklist")));
     d.settings = Settings::fromJson(o.value(QLatin1String("settings")).toObject());
 
     // The task of the day must exist and be open, otherwise reset it.
